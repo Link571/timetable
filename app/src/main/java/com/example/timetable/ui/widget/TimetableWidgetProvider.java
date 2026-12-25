@@ -29,16 +29,18 @@ public class TimetableWidgetProvider extends AppWidgetProvider {
 
             Intent intent = new Intent(context, WidgetRemoteViewsService.class);
             intent.putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId);
+            intent.setData(android.net.Uri.parse("timetable://widget/" + widgetId));
             views.setRemoteAdapter(R.id.lv_courses, intent);
 
             views.setEmptyView(R.id.lv_courses, R.id.tv_empty);
 
             Intent clickIntent = new Intent(context, MainActivity.class);
             PendingIntent clickPI = PendingIntent.getActivity(context, 0, clickIntent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+                PendingIntent.FLAG_UPDATE_CURRENT | (android.os.Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0));
             views.setPendingIntentTemplate(R.id.lv_courses, clickPI);
 
             appWidgetManager.updateAppWidget(widgetId, views);
+            appWidgetManager.notifyAppWidgetViewDataChanged(widgetId, R.id.lv_courses);
         }
     }
 }

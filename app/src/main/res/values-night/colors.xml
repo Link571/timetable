@@ -1,0 +1,10 @@
+<resources>
+    <color name="background_light">#111921</color>
+    <color name="surface_light">#1B2633</color>
+    <color name="surface_tint">#223750</color>
+    <color name="outline_light">#344454</color>
+    <color name="text_primary">#EEF4FF</color>
+    <color name="text_secondary">#B0BECE</color>
+    <color name="blue_primary">#ADC9FF</color>
+    <color name="blue_primary_light">#B7D3FF</color>
+</resources>

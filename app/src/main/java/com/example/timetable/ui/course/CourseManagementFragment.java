@@ -24,6 +24,22 @@ public class CourseManagementFragment extends Fragment {
     private FragmentCourseManagementBinding binding;
     private CourseManagementViewModel viewModel;
     private CourseAdapter adapter;
+    private boolean hasSemester;
+
+    private void filter() {
+        java.util.List<Course> all = viewModel.getAllCourses().getValue();
+        if (all == null) return;
+        String query = binding.search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
+        java.util.List<Course> matches = new java.util.ArrayList<>();
+        for (Course c : all) {
+            String fields = c.getName() + " " + c.getClassroom() + " " + (c.getTeacher() == null ? "" : c.getTeacher())
+                    + " " + com.example.timetable.util.WeekPatternUtils.getDayName(c.getDayOfWeek());
+            if (fields.toLowerCase(java.util.Locale.ROOT).contains(query)) matches.add(c);
+        }
+        adapter.submitList(matches);
+        binding.tvEmpty.setText(query.isEmpty() ? com.example.timetable.R.string.empty_course_list : com.example.timetable.R.string.no_results);
+        binding.tvEmpty.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
+    }
 
     @Nullable
     @Override
@@ -59,25 +75,39 @@ public class CourseManagementFragment extends Fragment {
 
             @Override
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
-                Course course = adapter.getCourseAt(viewHolder.getAdapterPosition());
+                int position = viewHolder.getAdapterPosition();
+                if (position == RecyclerView.NO_POSITION) return;
+                Course course = adapter.getCourseAt(position);
                 viewModel.deleteCourse(course);
+                com.google.android.material.snackbar.Snackbar.make(binding.getRoot(),
+                        "已删除 " + course.getName(), com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
+                        .setAction("撤销", v -> viewModel.restore(course)).show();
             }
         }).attachToRecyclerView(binding.rvCourseList);
 
         binding.fabAddCourse.setOnClickListener(v -> {
+            if (!hasSemester) {
+                Bundle args = new Bundle();
+                args.putBoolean("createSemester", true);
+                androidx.navigation.fragment.NavHostFragment.findNavController(this)
+                        .navigate(com.example.timetable.R.id.navigation_notifications, args);
+                return;
+            }
             CourseEditDialogFragment dialog = CourseEditDialogFragment.newInstance(null, 0, 0);
             dialog.show(getParentFragmentManager(), "CourseEditDialog");
         });
 
-        viewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> {
-            adapter.submitList(courses);
-            binding.tvEmpty.setVisibility(courses == null || courses.isEmpty() ? View.VISIBLE : View.GONE);
+        binding.search.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            public void afterTextChanged(android.text.Editable s) { filter(); }
         });
+        viewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> filter());
 
         viewModel.getActiveSemester().observe(getViewLifecycleOwner(), semester -> {
+            hasSemester = semester != null;
             if (semester != null) {
                 adapter.setTotalWeeks(semester.getTotalWeeks());
-                adapter.setSemesterInfo(semester, semester.getCurrentWeek());
             }
         });
     }

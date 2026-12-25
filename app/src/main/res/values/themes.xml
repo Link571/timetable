@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.Timetable" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Timetable" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/blue_primary</item>
         <item name="colorPrimaryVariant">@color/blue_primary_dark</item>
         <item name="colorOnPrimary">@color/white</item>
@@ -14,9 +14,9 @@
         <item name="materialButtonStyle">@style/Widget.Timetable.Button</item>
         <item name="materialCardViewStyle">@style/Widget.Timetable.Card</item>
         <item name="bottomNavigationStyle">@style/Widget.Timetable.BottomNavigation</item>
-        <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+        <item name="android:statusBarColor">@color/background_light</item>
         <item name="android:navigationBarColor">@color/surface_light</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
+        <item name="android:windowLightStatusBar" tools:targetApi="m">true</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
     </style>
 
@@ -34,7 +34,7 @@
 
     <style name="Widget.Timetable.Card" parent="Widget.MaterialComponents.CardView">
         <item name="cardCornerRadius">14dp</item>
-        <item name="cardElevation">1dp</item>
+        <item name="cardElevation">0dp</item>
         <item name="strokeColor">@color/outline_light</item>
         <item name="strokeWidth">1dp</item>
     </style>
@@ -45,8 +45,8 @@
     </style>
 
     <style name="Widget.Timetable.BottomNavigation" parent="Widget.MaterialComponents.BottomNavigationView">
-        <item name="itemIconTint">@color/blue_primary</item>
-        <item name="itemTextColor">@color/blue_primary</item>
+        <item name="itemIconTint">@color/nav_tint</item>
+        <item name="itemTextColor">@color/nav_tint</item>
         <item name="itemRippleColor">@color/blue_primary_light</item>
     </style>
 
@@ -94,7 +94,7 @@
         <item name="android:layout_marginBottom">18dp</item>
         <item name="cardBackgroundColor">@color/surface_light</item>
         <item name="cardCornerRadius">14dp</item>
-        <item name="cardElevation">1dp</item>
+        <item name="cardElevation">0dp</item>
         <item name="strokeColor">@color/outline_light</item>
         <item name="strokeWidth">1dp</item>
     </style>
@@ -118,5 +118,8 @@
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_weight">1</item>
         <item name="android:textAppearance">@style/TextAppearance.MaterialComponents.Body1</item>
+    </style>
+    <style name="CampusLaunch" parent="Theme.Timetable">
+        <item name="android:windowBackground">@color/morning_sky</item>
     </style>
 </resources>

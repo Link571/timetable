@@ -114,6 +114,10 @@ public class TimetableRepository {
             db.runInTransaction(() -> {
                 courseDao.deleteAllBySemester(semesterId);
                 semesterDao.deleteById(semesterId);
+                if (semesterDao.getActiveSemesterSync() == null) {
+                    List<Semester> remaining = semesterDao.getAllSemestersSync();
+                    if (!remaining.isEmpty()) semesterDao.activate(remaining.get(0).getId());
+                }
             });
             afterScheduleAffectingChange();
         });
@@ -135,6 +139,50 @@ public class TimetableRepository {
 
     public LiveData<Course> getCourseById(int courseId) {
         return courseDao.getCourseById(courseId);
+    }
+
+    private void removeOccurrence(int id, int week) {
+        Course source = courseDao.getCourseByIdSync(id);
+        if (source == null || !source.getWeekPattern().remove(Integer.valueOf(week)))
+            throw new IllegalStateException("Course has changed");
+        if (source.getWeekPattern().isEmpty()) courseDao.delete(source);
+        else courseDao.update(source);
+    }
+
+    public void skipWeek(int id, int week) {
+        executor.execute(() -> {
+            try {
+                db.runInTransaction(() -> removeOccurrence(id, week));
+                afterScheduleAffectingChange();
+            } catch (IllegalStateException stale) {
+                android.util.Log.w("Timetable", "Occurrence already removed", stale);
+            }
+        });
+    }
+
+    public void saveCourse(Course draft, int occurrence, androidx.core.util.Consumer<Boolean> result) {
+        executor.execute(() -> {
+            boolean saved = false;
+            try {
+                Semester active = semesterDao.getActiveSemesterSync();
+                if (active != null && active.getId() == draft.getSemesterId()) {
+                    if (occurrence > 0) {
+                        db.runInTransaction(() -> {
+                            removeOccurrence(draft.getId(), occurrence);
+                            draft.setId(0);
+                            courseDao.insert(draft);
+                        });
+                    } else if (draft.getId() == 0) courseDao.insert(draft);
+                    else courseDao.update(draft);
+                    saved = true;
+                }
+            } catch (RuntimeException error) {
+                android.util.Log.e("Timetable", "Could not save course", error);
+            }
+            boolean success = saved;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> result.accept(success));
+            if (saved) afterScheduleAffectingChange();
+        });
     }
 
     public void insertCourse(Course course) {
@@ -171,34 +219,27 @@ public class TimetableRepository {
     }
 
     public void cancelReminders() {
-        executor.execute(this::cancelRemindersSync);
+        rescheduleReminders();
+    }
+
+    public void refreshSchedule() {
+        executor.execute(this::afterScheduleAffectingChange);
     }
 
     private void afterScheduleAffectingChange() {
-        updateWidgets();
-        if (!PreferenceUtils.isReminderEnabled(appContext)) return;
-
         rescheduleRemindersSync();
+        updateWidgets();
     }
 
     private void rescheduleRemindersSync() {
-        Semester semester = semesterDao.getActiveSemesterSync();
-        if (semester == null) return;
-
-        List<Course> courses = courseDao.getCoursesBySemesterSync(semester.getId());
-        NotificationHelper.scheduleAllReminders(
-            appContext,
-            courses,
-            semester,
-            PreferenceUtils.getReminderMinutes(appContext));
+        handleAlarm(0L);
     }
 
-    private void cancelRemindersSync() {
+    public void handleAlarm(long firedAt) {
         Semester semester = semesterDao.getActiveSemesterSync();
-        if (semester == null) return;
-
-        List<Course> courses = courseDao.getCoursesBySemesterSync(semester.getId());
-        NotificationHelper.cancelAllReminders(appContext, courses, semester);
+        List<Course> courses = semester == null ? java.util.Collections.emptyList()
+                : courseDao.getCoursesBySemesterSync(semester.getId());
+        NotificationHelper.scheduleNext(appContext, semester, courses, firedAt);
     }
 
     private void updateWidgets() {
@@ -207,7 +248,7 @@ public class TimetableRepository {
         int[] ids = manager.getAppWidgetIds(provider);
         if (ids.length == 0) return;
 
-        manager.notifyAppWidgetViewDataChanged(ids, R.id.lv_courses);
+
         new TimetableWidgetProvider().onUpdate(appContext, manager, ids);
     }
 }

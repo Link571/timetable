@@ -39,10 +39,12 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
         if (semester != null) {
             Calendar cal = Calendar.getInstance();
             int dayOfWeek = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
-            int currentWeek = semester.getCurrentWeek();
+            int currentWeek = com.example.timetable.util.DateUtils.teachingWeek(semester);
+            int limit = com.example.timetable.util.PreferenceUtils.getTotalPeriodCount(context);
             List<Course> all = repository.getCoursesBySemesterAndDaySync(semester.getId(), dayOfWeek);
             for (Course c : all) {
-                if (WeekPatternUtils.isActiveInWeek(c.getWeekPattern(), currentWeek)) {
+                if (com.example.timetable.util.ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), limit)
+                        && WeekPatternUtils.isActiveInWeek(c.getWeekPattern(), currentWeek)) {
                     todayCourses.add(c);
                 }
             }
@@ -54,12 +56,12 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
         Course course = todayCourses.get(position);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_timetable_item);
         views.setTextViewText(R.id.tv_course_name, course.getName());
-        String timeInfo = "第" + course.getStartPeriod() + "节 " + course.getClassroom();
+        String timeInfo = WeekPatternUtils.getPeriodTime(context, course.getStartPeriod()) + " · " + course.getClassroom();
         views.setTextViewText(R.id.tv_time_room, timeInfo);
-        views.setInt(R.id.color_dot, "setBackgroundColor", course.getColor());
+        views.setInt(R.id.color_dot, "setColorFilter", course.getColor());
 
         Intent fillIntent = new Intent();
-        views.setOnClickFillInIntent(R.id.color_dot, fillIntent);
+        views.setOnClickFillInIntent(R.id.widget_row, fillIntent);
 
         return views;
     }
@@ -68,7 +70,7 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
     public int getCount() { return todayCourses.size(); }
 
     @Override
-    public long getItemId(int position) { return position; }
+    public long getItemId(int position) { return todayCourses.get(position).getId(); }
 
     @Override
     public boolean hasStableIds() { return true; }

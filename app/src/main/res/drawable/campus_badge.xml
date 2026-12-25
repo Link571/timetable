@@ -1,0 +1,4 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="@color/sunflower"/><corners android:radius="28dp"/></shape></item>
+    <item android:drawable="@drawable/sprout"/>
+</layer-list>

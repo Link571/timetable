@@ -1,251 +1,136 @@
 package com.example.timetable.ui.timetable;
 
-import android.view.LayoutInflater;
-import android.view.View;
-import android.view.ViewGroup;
+import android.content.Context;
+import android.graphics.Typeface;
+import android.text.SpannableString;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 
-import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.RecyclerView;
-
-import com.example.timetable.data.model.Course;
+import androidx.core.graphics.ColorUtils;
 import com.example.timetable.R;
-import com.example.timetable.databinding.ItemTimetableBreakBinding;
-import com.example.timetable.databinding.ItemTimetableRowBinding;
+import com.example.timetable.data.model.Course;
+import com.example.timetable.databinding.FragmentTimetableBinding;
+import com.example.timetable.util.PreferenceUtils;
 import com.example.timetable.util.WeekPatternUtils;
-import com.google.android.material.card.MaterialCardView;
-
-import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 
-public class TimetableAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+/** Each merged rectangle owns its full touch area, including the last period. */
+final class TimetableAdapter {
+    interface Listener { void open(int day, int period, Course course); }
+    private final Listener listener;
+    private final Context context;
+    private final int text, secondary, surface, accent;
 
-    private List<GridItem> gridData = new ArrayList<>();
-    private OnCellClickListener listener;
-    private int cellWidthPx = -1;
-    private int cellHeightPx = -1;
-    private int cellMarginPx = 0;
-    private int weekMode = 0; // 0 = 周一至周五, 1 = 周一至周日
-
-    public interface OnCellClickListener {
-        void onCellClick(int dayOfWeek, int period, Course existingCourse);
-    }
-
-    public TimetableAdapter(OnCellClickListener listener) {
+    TimetableAdapter(Context context, Listener listener) {
         this.listener = listener;
+        this.context = context;
+        text = context.getColor(R.color.text_primary);
+        secondary = context.getColor(R.color.text_secondary);
+        surface = context.getColor(R.color.surface_light);
+        accent = PreferenceUtils.getThemeColor(context);
     }
 
-    public void setGridData(List<GridItem> gridData) {
-        this.gridData = gridData != null ? gridData : new ArrayList<>();
-        notifyDataSetChanged();
+    private int dp(float size) {
+        return Math.round(size * context.getResources().getDisplayMetrics().density);
     }
 
-    public void setCellWidth(int cellWidthPx) {
-        this.cellWidthPx = cellWidthPx;
-        notifyDataSetChanged();
+    private TextView label(String value, int sp, int color) {
+        TextView v = new TextView(context);
+        v.setText(value);
+        v.setTextColor(color);
+        v.setTextSize(sp);
+        v.setGravity(Gravity.CENTER);
+        return v;
     }
 
-    public void setCellHeight(int cellHeightPx, int cellMarginPx) {
-        this.cellHeightPx = cellHeightPx;
-        this.cellMarginPx = cellMarginPx;
-        notifyDataSetChanged();
+    private GradientDrawable tile(int color, boolean selected) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color);
+        bg.setCornerRadius(dp(10));
+        if (selected) bg.setStroke(dp(2), accent);
+        return bg;
     }
 
-    public void setWeekMode(int weekMode) {
-        this.weekMode = weekMode;
-        notifyDataSetChanged();
+    private void place(FrameLayout grid, TextView v, int x, int y, int w, int h) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w - dp(3), h - dp(3));
+        lp.leftMargin = x + dp(1);
+        lp.topMargin = y + dp(1);
+        grid.addView(v, lp);
     }
 
-    @Override
-    public int getItemViewType(int position) {
-        if (position >= 0 && position < gridData.size()) {
-            return gridData.get(position).type;
+    void render(FragmentTimetableBinding b, List<GridItem> rows, String[] dates, int today, int days) {
+        int width = b.hsvTimetable.getWidth();
+        if (width == 0 || rows == null) return;
+        int axis = dp(44);
+        int cell = Math.max(dp(48), (width - axis) / days);
+        int height = dp(60 * Math.max(1f, context.getResources().getConfiguration().fontScale));
+        int gap = dp(24);
+        b.grid.removeAllViews();
+        b.headerRow.removeAllViews();
+        b.headerRow.addView(label("节次", 12, secondary), axis, -1);
+        for (int d = 1; d <= days; d++) {
+            String date = dates == null || dates[d] == null ? "" : dates[d];
+            TextView header = label((d == today ? "今天" : WeekPatternUtils.getDayName(d)) + "\n" + date, 13, text);
+            if (d == today) {
+                header.setBackground(tile(ColorUtils.blendARGB(surface, accent, .19f), false));
+                header.setTypeface(null, Typeface.BOLD);
+            }
+            b.headerRow.addView(header, cell, -1);
         }
-        return GridItem.TYPE_PERIOD;
-    }
-
-    @NonNull
-    @Override
-    public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        if (viewType == GridItem.TYPE_BREAK) {
-            ItemTimetableBreakBinding binding = ItemTimetableBreakBinding.inflate(
-                LayoutInflater.from(parent.getContext()), parent, false);
-            return new BreakViewHolder(binding);
-        } else {
-            ItemTimetableRowBinding binding = ItemTimetableRowBinding.inflate(
-                LayoutInflater.from(parent.getContext()), parent, false);
-            return new PeriodViewHolder(binding);
-        }
-    }
-
-    @Override
-    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-        if (getItemViewType(position) == GridItem.TYPE_BREAK) {
-            ((BreakViewHolder) holder).bind(gridData.get(position));
-        } else {
-            ((PeriodViewHolder) holder).bind(gridData.get(position));
-        }
-    }
-
-    @Override
-    public int getItemCount() {
-        return gridData.size();
-    }
-
-    // ==================== 节次行 ViewHolder ====================
-
-    class PeriodViewHolder extends RecyclerView.ViewHolder {
-        private final ItemTimetableRowBinding binding;
-        private final MaterialCardView[] cards = new MaterialCardView[8];
-        private final TextView[] nameViews = new TextView[8];
-        private final TextView[] roomViews = new TextView[8];
-
-        PeriodViewHolder(ItemTimetableRowBinding binding) {
-            super(binding.getRoot());
-            this.binding = binding;
-            cards[1] = binding.cardMon;  nameViews[1] = binding.tvMonName;  roomViews[1] = binding.tvMonRoom;
-            cards[2] = binding.cardTue;  nameViews[2] = binding.tvTueName;  roomViews[2] = binding.tvTueRoom;
-            cards[3] = binding.cardWed;  nameViews[3] = binding.tvWedName;  roomViews[3] = binding.tvWedRoom;
-            cards[4] = binding.cardThu;  nameViews[4] = binding.tvThuName;  roomViews[4] = binding.tvThuRoom;
-            cards[5] = binding.cardFri;  nameViews[5] = binding.tvFriName;  roomViews[5] = binding.tvFriRoom;
-            cards[6] = binding.cardSat;  nameViews[6] = binding.tvSatName;  roomViews[6] = binding.tvSatRoom;
-            cards[7] = binding.cardSun;  nameViews[7] = binding.tvSunName;  roomViews[7] = binding.tvSunRoom;
-        }
-
-        void bind(GridItem item) {
-            int period = item.period;
-            Course[] dayCourses = item.courses;
-
-            binding.tvPeriodLabel.setText("第" + period + "节\n" +
-                WeekPatternUtils.getPeriodTime(itemView.getContext(), period));
-
-            for (int day = 1; day <= 7; day++) {
-                Course course = dayCourses != null ? dayCourses[day] : null;
-                MaterialCardView card = cards[day];
-                TextView nameView = nameViews[day];
-                TextView roomView = roomViews[day];
-
-                // 重置为默认状态
-                card.setTranslationZ(0f);
-                card.setCardElevation(0f);
-                card.setStrokeColor(0xFFE2E8F0);
-                card.setStrokeWidth((int) itemView.getResources().getDisplayMetrics().density);
-                card.setCardBackgroundColor(0xFFFFFFFF);
-                nameView.setVisibility(View.GONE);
-                roomView.setVisibility(View.GONE);
-                card.setClickable(true);
-
-                // 恢复默认尺寸
-                applyCellSize(card, cellHeightPx, cellMarginPx, cellWidthPx);
-
-                // 根据显示模式控制周六/周日列可见性
-                if (day == 6 || day == 7) {
-                    if (weekMode != 1) {
-                        card.setVisibility(View.GONE);
-                        continue;
-                    }
-                }
-                card.setVisibility(View.VISIBLE);
-
-                if (course != null) {
-                    boolean isFirstRow = (course.getStartPeriod() == period);
-
-                    if (isFirstRow) {
-                        // 合并单元格的首行：正常渲染课程信息 + 扩展高度覆盖下方行
-                        card.setCardElevation(3f * itemView.getResources().getDisplayMetrics().density);
-                        card.setStrokeColor(0x26FFFFFF);
-                        card.setCardBackgroundColor(course.getColor());
-                        nameView.setText(course.getName());
-                        nameView.setVisibility(View.VISIBLE);
-                        roomView.setText(course.getClassroom());
-                        roomView.setVisibility(View.VISIBLE);
-
-                        int spanRows = course.getDuration();
-                        if (spanRows > 1 && cellHeightPx > 0) {
-                            expandCardForSpan(card, spanRows);
-                        }
-
-                        final Course c = course;
-                        final int d = day;
-                        final int p = period;
-                        card.setOnClickListener(v -> listener.onCellClick(d, p, c));
-                    } else {
-                        // 被合并的单元格：隐藏，由上方首行卡片通过 clipChildren=false 覆盖显示
-                        card.setVisibility(View.INVISIBLE);
-                        card.setClickable(false);
-                    }
+        String[] times = PreferenceUtils.getPeriodTimes(context);
+        Calendar now = Calendar.getInstance();
+        int minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        int y = dp(4);
+        int[] occupiedUntil = new int[8];
+        for (int i = 0; i < rows.size(); i++) {
+            GridItem row = rows.get(i);
+            if (row.period == 0) {
+                TextView br = label(row.label, 12, secondary);
+                br.setBackground(tile(context.getColor(R.color.surface_tint), false));
+                place(b.grid, br, 0, y, axis + days * cell, gap);
+                y += gap;
+                continue;
+            }
+            String time = row.period <= times.length ? times[row.period - 1].split("-")[0] : "";
+            place(b.grid, label(row.period + "\n" + time, 11, secondary), 0, y, axis, height);
+            for (int d = 1; d <= days; d++) {
+                if (occupiedUntil[d] > i) continue;
+                List<Course> courses = row.at(d);
+                int end = i + 1;
+                while (!courses.isEmpty() && end < rows.size() && rows.get(end).at(d).equals(courses)) end++;
+                occupiedUntil[d] = end;
+                Course first = courses.isEmpty() ? null : courses.get(0);
+                TextView v = label("", cell < dp(56) ? 11 : 13, text);
+                v.setMaxLines(3);
+                v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                v.setPadding(dp(2), 0, dp(2), 0);
+                if (first == null) {
+                    v.setBackground(tile(d == today ? ColorUtils.blendARGB(surface, accent, .06f) : surface, false));
+                    v.setContentDescription(WeekPatternUtils.getDayName(d) + "第" + row.period + "节，添加课程");
                 } else {
-                    // 空单元格：浅灰背景，点击可添加课程
-                    final int d = day;
-                    final int p = period;
-                    card.setOnClickListener(v -> listener.onCellClick(d, p, null));
+                    boolean live = d == today && TimetableViewModel.inProgress(first, times, minute);
+                    v.setBackground(tile(ColorUtils.blendARGB(surface, first.getColor(), .24f), live));
+                    String room = courses.size() > 1 ? "共 " + courses.size() + " 门" : first.getClassroom();
+                    SpannableString caption = new SpannableString(first.getName() + "\n" + room);
+                    caption.setSpan(new StyleSpan(Typeface.BOLD), 0, first.getName().length(), 0);
+                    caption.setSpan(new RelativeSizeSpan(.91f), first.getName().length()+1, caption.length(), 0);
+                    v.setLineSpacing(dp(2), 1f);
+                    v.setText(caption);
+                    if (courses.size() == 1) v.setOnLongClickListener(view -> {
+                        listener.open(0, 0, first);
+                        return true;
+                    });
                 }
+                int day = d;
+                v.setOnClickListener(view -> listener.open(day, row.period, first));
+                place(b.grid, v, axis + (d - 1) * cell, y, cell, height * (end - i));
             }
-        }
-
-        /**
-         * 扩展卡片高度以覆盖下方的 spanRows-1 行（合并单元格效果）
-         * 使用 clipChildren=false（已在 RecyclerView 设置）允许卡片绘制超出自身行边界
-         * 负 margin 用于抵消额外高度，避免当前行被撑高
-         */
-        private void expandCardForSpan(MaterialCardView card, int spanRows) {
-            // 单格高度 + 双倍 margin（上下各一个）
-            int singleUnit = cellHeightPx + 2 * cellMarginPx;
-            // 总高度 = spanRows 个单元格 + 减去第一个的上margin(已包含在初始layout中)
-            // 实际计算：总跨度高度 = spanRows * cellHeightPx + (spanRows-1)*2*cellMarginPx
-            int totalSpanHeight = cellHeightPx * spanRows + 2 * cellMarginPx * (spanRows - 1);
-            // 需要抵消的额外高度 = (spanRows-1)个完整单元（因为第一个单元的高度已经在默认layout中）
-            int extraHeight = (spanRows - 1) * singleUnit;
-
-            ViewGroup.LayoutParams lp = card.getLayoutParams();
-            lp.height = totalSpanHeight;
-            if (lp instanceof ViewGroup.MarginLayoutParams) {
-                ((ViewGroup.MarginLayoutParams) lp).bottomMargin = cellMarginPx - extraHeight;
-            }
-            card.setLayoutParams(lp);
-            card.setTranslationZ(10f);
-        }
-
-        /** 设置单元格的默认高度、边距和宽度 */
-        private void applyCellSize(MaterialCardView card, int height, int margin, int width) {
-            ViewGroup.LayoutParams lp = card.getLayoutParams();
-            if (height > 0) {
-                lp.height = height;
-                if (lp instanceof ViewGroup.MarginLayoutParams) {
-                    ((ViewGroup.MarginLayoutParams) lp).bottomMargin = margin;
-                }
-            }
-            if (width > 0) {
-                lp.width = width;
-            }
-            card.setLayoutParams(lp);
-        }
-    }
-
-    // ==================== 午休/晚修分隔行 ViewHolder ====================
-
-    class BreakViewHolder extends RecyclerView.ViewHolder {
-        private final View breakRoot;
-        private final TextView tvLabel;
-
-        BreakViewHolder(ItemTimetableBreakBinding binding) {
-            super(binding.getRoot());
-            this.breakRoot = binding.breakRoot;
-            this.tvLabel = binding.tvBreakLabel;
-        }
-
-        void bind(GridItem item) {
-            tvLabel.setText(item.label);
-
-            if (cellWidthPx > 0 && cellHeightPx > 0) {
-                int labelWidthPx = (int) itemView.getResources()
-                    .getDimension(R.dimen.timetable_period_label_width);
-                int dayCount = (weekMode == 1) ? 7 : 5;
-                int totalWidth = labelWidthPx + dayCount * (cellWidthPx + 2 * cellMarginPx);
-                ViewGroup.LayoutParams lp = breakRoot.getLayoutParams();
-                lp.width = totalWidth;
-                breakRoot.setLayoutParams(lp);
-            }
+            y += height;
         }
     }
 }

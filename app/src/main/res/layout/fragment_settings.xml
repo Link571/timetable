@@ -237,6 +237,9 @@
         <TextView style="@style/SettingsSectionTitle" android:text="@string/about_title" />
         <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
             <LinearLayout style="@style/SettingsCardContent">
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/transfer" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:text="@string/transfer" />
                 <TextView
                     android:id="@+id/tv_app_version"
                     android:layout_width="wrap_content"

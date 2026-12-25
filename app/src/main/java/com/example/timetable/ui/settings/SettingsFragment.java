@@ -39,6 +39,31 @@ import java.util.List;
 public class SettingsFragment extends Fragment {
 
     private FragmentSettingsBinding binding;
+    private final androidx.activity.result.ActivityResultLauncher<String> exportFile =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+                    uri -> { if (uri != null) transfer(1, uri); });
+    private final androidx.activity.result.ActivityResultLauncher<String[]> importFile =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                    uri -> { if (uri != null) transfer(2, uri); });
+
+    private void transfer(int mode, Uri uri) {
+        android.content.Context context = requireContext().getApplicationContext();
+        com.example.timetable.data.AppExecutors.getInstance().diskIO().execute(() -> {
+            com.example.timetable.repository.SemesterArchive archive = new com.example.timetable.repository.SemesterArchive(context);
+            String message;
+            try {
+                if (mode == 0) archive.copy();
+                else if (mode == 1) archive.exportTo(uri);
+                else archive.importFrom(uri);
+                message = mode == 1 ? "课表已导出" : "已创建并切换至新学期，请核对开学日期";
+            } catch (Exception error) {
+                message = error instanceof IllegalStateException ? "请先创建学期" : "操作失败，请检查文件格式或读写权限";
+            }
+            String result = message;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+                    Toast.makeText(context, result, Toast.LENGTH_LONG).show());
+        });
+    }
     private SettingsViewModel viewModel;
     private List<Semester> allSemesters;
 
@@ -61,6 +86,17 @@ public class SettingsFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         viewModel = new ViewModelProvider(this).get(SettingsViewModel.class);
 
+        if (getArguments() != null && getArguments().getBoolean("createSemester")) {
+            getArguments().remove("createSemester");
+            showAddSemesterDialog();
+        }
+        binding.transfer.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
+                .setTitle("学期数据 · 复制和导入会切换至新学期")
+                .setItems(new String[]{"复制当前学期", "导出当前学期及课程（JSON）", "从 JSON 新建学期"}, (dialog, choice) -> {
+                    if (choice == 0) transfer(0, null);
+                    else if (choice == 1) exportFile.launch("timetable.json");
+                    else importFile.launch(new String[]{"application/json", "text/plain"});
+                }).show());
         setupReminderSettings();
         setupThemeColorPicker();
         setupWeekModeToggle();
@@ -113,22 +149,42 @@ public class SettingsFragment extends Fragment {
     }
 
     private void setupWeekStepper(Semester semester) {
-        binding.tvWeekDisplay.setText(String.format("第%d周", semester.getCurrentWeek()));
-
-        binding.btnWeekMinus.setOnClickListener(v -> {
-            if (semester.getCurrentWeek() > 1) {
-                viewModel.setCurrentWeek(semester.getId(), semester.getCurrentWeek() - 1);
-            }
-        });
-        binding.btnWeekPlus.setOnClickListener(v -> {
-            if (semester.getCurrentWeek() < semester.getTotalWeeks()) {
-                viewModel.setCurrentWeek(semester.getId(), semester.getCurrentWeek() + 1);
-            }
-        });
-
-        // 使用 DateUtils 统一计算自动周次
         int autoWeek = DateUtils.calculateCurrentWeek(semester.getStartDate(), semester.getTotalWeeks());
+        binding.tvWeekDisplay.setText("第" + autoWeek + "周");
+        binding.btnWeekMinus.setOnClickListener(v -> calibrate(semester, autoWeek - 1));
+        binding.btnWeekPlus.setOnClickListener(v -> calibrate(semester, autoWeek + 1));
         binding.tvAutoWeek.setText(getString(R.string.auto_week_hint, autoWeek));
+    }
+
+    private void calibrate(Semester semester, int week) {
+        if (week < 1 || week > semester.getTotalWeeks()) return;
+        Calendar monday = Calendar.getInstance();
+        monday.setTimeInMillis(DateUtils.getNearestMonday(System.currentTimeMillis()));
+        monday.add(Calendar.DATE, (1 - week) * 7);
+        new AlertDialog.Builder(requireContext()).setTitle("校准第" + week + "周")
+                .setMessage("开学日期将调整为 " + DateUtils.formatMondayDate(monday.getTimeInMillis()) + "，课程提醒同步更新。")
+                .setNegativeButton("取消", null).setPositiveButton("确定", (d, w) -> {
+                    semester.setCurrentWeek(week);
+                    semester.setStartDate(monday.getTimeInMillis());
+                    viewModel.updateSemester(semester);
+                }).show();
+    }
+
+    private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), granted -> {
+                if (binding == null) return;
+                if (granted) {
+                    requestExactAlarmPermissionIfNeeded();
+                    viewModel.rescheduleReminders();
+                } else {
+                    binding.switchReminder.setChecked(false);
+                    Toast.makeText(requireContext(), "未授予通知权限，提醒已关闭", Toast.LENGTH_SHORT).show();
+                }
+            });
+
+    @Override public void onResume() {
+        super.onResume();
+        if (PreferenceUtils.isReminderEnabled(requireContext())) viewModel.rescheduleReminders();
     }
 
     private void setupReminderSettings() {
@@ -136,6 +192,10 @@ public class SettingsFragment extends Fragment {
         binding.switchReminder.setOnCheckedChangeListener((buttonView, isChecked) -> {
             PreferenceUtils.setReminderEnabled(requireContext(), isChecked);
             if (isChecked) {
+                if (Build.VERSION.SDK_INT >= 33 && !NotificationHelper.canPostNotifications(requireContext())) {
+                    notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);
+                    return;
+                }
                 requestExactAlarmPermissionIfNeeded();
                 viewModel.rescheduleReminders();
             } else {
@@ -285,17 +345,26 @@ public class SettingsFragment extends Fragment {
             // Don't dismiss; we show another dialog
         });
 
-        builder.setPositiveButton(R.string.save, (dialog, which) -> {
+        builder.setPositiveButton(R.string.save, null);
+        builder.setNegativeButton(R.string.cancel, null);
+
+        AlertDialog dialog = builder.create();
+        dialog.show();
+
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
             String name = inputName.getText().toString().trim();
             if (name.isEmpty()) {
                 Toast.makeText(requireContext(), R.string.semester_name_required, Toast.LENGTH_SHORT).show();
                 return;
             }
-
-            int weeks = 16;
-            try {
-                weeks = Integer.parseInt(inputWeeks.getText().toString().trim());
-            } catch (NumberFormatException ignored) {}
+            int weeks;
+            String value = inputWeeks.getText().toString().trim();
+            try { weeks = value.isEmpty() ? 16 : Integer.parseInt(value); }
+            catch (NumberFormatException invalid) { weeks = 0; }
+            if (weeks < 1 || weeks > 52) {
+                inputWeeks.setError("请输入 1 至 52 周");
+                return;
+            }
 
             // 如果未选择日期，默认使用最近的周一作为起始日
             if (selectedDate[0] == 0) {
@@ -311,11 +380,8 @@ public class SettingsFragment extends Fragment {
 
             viewModel.addSemester(semester);
             Toast.makeText(requireContext(), getString(R.string.semester_added, name), Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
         });
-        builder.setNegativeButton(R.string.cancel, null);
-
-        AlertDialog dialog = builder.create();
-        dialog.show();
 
         // 日期选择器：选中后自动对齐到最近的周一
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
@@ -372,22 +438,43 @@ public class SettingsFragment extends Fragment {
 
         builder.setNeutralButton(getString(R.string.start_date_prefix, DateUtils.formatMondayDate(editedDate[0])), (d, w) -> {});
 
-        builder.setPositiveButton(R.string.save, (dialog, which) -> {
+        builder.setPositiveButton(R.string.save, null);
+        builder.setNegativeButton(R.string.cancel, null);
+
+        AlertDialog dialog = builder.create();
+        dialog.show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
             String name = inputName.getText().toString().trim();
             if (name.isEmpty()) {
                 Toast.makeText(requireContext(), R.string.semester_name_required, Toast.LENGTH_SHORT).show();
                 return;
             }
 
-            int weeks = selected.getTotalWeeks();
-            try {
-                weeks = Integer.parseInt(inputWeeks.getText().toString().trim());
-            } catch (NumberFormatException ignored) {}
-            if (weeks < 1) weeks = 1;
+            int weeks;
+            String value = inputWeeks.getText().toString().trim();
+            try { weeks = value.isEmpty() ? 16 : Integer.parseInt(value); }
+            catch (NumberFormatException invalid) { weeks = 0; }
+            if (weeks < 1 || weeks > 52) {
+                inputWeeks.setError("请输入 1 至 52 周");
+                return;
+            }
 
             // 根据新起始日期，使用 DateUtils 重新计算当前周次
             int autoWeek = DateUtils.calculateCurrentWeek(editedDate[0], weeks);
 
+            if (weeks < selected.getTotalWeeks()) {
+                final int confirmedWeeks = weeks;
+                new AlertDialog.Builder(requireContext()).setMessage("超出第 " + weeks + " 周的课程记录将保留，但不再提醒。")
+                        .setNegativeButton("返回", null).setPositiveButton("继续", (d,w) -> {
+                            selected.setName(name);
+                            selected.setStartDate(editedDate[0]);
+                            selected.setTotalWeeks(confirmedWeeks);
+                            selected.setCurrentWeek(autoWeek);
+                            viewModel.updateSemester(selected);
+                            dialog.dismiss();
+                        }).show();
+                return;
+            }
             selected.setName(name);
             selected.setStartDate(editedDate[0]);
             selected.setTotalWeeks(weeks);
@@ -395,11 +482,8 @@ public class SettingsFragment extends Fragment {
 
             viewModel.updateSemester(selected);
             Toast.makeText(requireContext(), getString(R.string.semester_updated, name), Toast.LENGTH_SHORT).show();
+            dialog.dismiss();
         });
-        builder.setNegativeButton(R.string.cancel, null);
-
-        AlertDialog dialog = builder.create();
-        dialog.show();
 
         // 日期选择器：选中后自动对齐到最近的周一
         dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {

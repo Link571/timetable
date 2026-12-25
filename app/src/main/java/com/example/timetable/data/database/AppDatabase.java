@@ -9,7 +9,6 @@ import androidx.room.TypeConverters;
 import androidx.room.migration.Migration;
 import androidx.sqlite.db.SupportSQLiteDatabase;
 
-import com.example.timetable.BuildConfig;
 import com.example.timetable.data.converter.Converters;
 import com.example.timetable.data.dao.CourseDao;
 import com.example.timetable.data.dao.SemesterDao;
@@ -47,13 +46,7 @@ public abstract class AppDatabase extends RoomDatabase {
                         AppDatabase.class,
                         "timetable.db"
                     );
-                    // 仅在 Debug 构建中允许破坏性迁移，Release 版必须使用 Migration 策略
-                    if (BuildConfig.DEBUG) {
-                        builder.fallbackToDestructiveMigration();
-                    } else {
-                        builder.addMigrations(MIGRATION_1_2);
-                    }
-                    INSTANCE = builder.build();
+                    INSTANCE = builder.addMigrations(MIGRATION_1_2).build();
                 }
             }
         }

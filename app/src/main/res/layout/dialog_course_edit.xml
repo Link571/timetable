@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@drawable/bg_app"
-    android:fillViewport="true">
+    android:orientation="vertical">
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -138,7 +139,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+        <com.google.android.material.card.MaterialCardView android:id="@+id/week_panel" style="@style/SettingsCard">
             <LinearLayout style="@style/SettingsCardContent">
                 <TextView
                     android:layout_width="wrap_content"
@@ -233,7 +234,10 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        </LinearLayout>
+    </ScrollView>
         <LinearLayout
+            android:paddingHorizontal="16dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
@@ -259,5 +263,4 @@
                 android:visibility="gone"
                 app:backgroundTint="@color/error_red" />
         </LinearLayout>
-    </LinearLayout>
-</ScrollView>
+</LinearLayout>

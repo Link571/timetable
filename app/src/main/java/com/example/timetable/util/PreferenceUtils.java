@@ -75,26 +75,6 @@ public class PreferenceUtils {
         return "晚课";
     }
 
-    /**
-     * 当节数变更时，调整节次时间数组大小
-     * 增加节次：末尾追加默认时间
-     * 减少节次：从末尾截断
-     */
-    public static void adjustPeriodTimesForNewCount(Context context, int newTotal) {
-        String[] current = getPeriodTimes(context);
-        String[] adjusted = new String[newTotal];
-        for (int i = 0; i < newTotal; i++) {
-            if (i < current.length) {
-                adjusted[i] = current[i];
-            } else {
-                // 追加节次使用默认时间
-                adjusted[i] = (i < DEFAULT_PERIOD_TIMES.length)
-                    ? DEFAULT_PERIOD_TIMES[i]
-                    : String.format("%02d:00-%02d:45", 8 + i, 8 + i);
-            }
-        }
-        setPeriodTimes(context, adjusted);
-    }
 
     // --- 提醒设置 ---
 
@@ -146,10 +126,13 @@ public class PreferenceUtils {
         }
     }
 
-    public static void setPeriodTimes(Context context, String[] times) {
+    public static void saveSchedule(Context context, int[] counts, String[] times) {
         JSONArray arr = new JSONArray();
         for (String t : times) arr.put(t);
-        getPrefs(context).edit().putString(KEY_PERIOD_TIMES, arr.toString()).apply();
+        getPrefs(context).edit().putInt(KEY_MORNING_COUNT, counts[0])
+                .putInt(KEY_AFTERNOON_COUNT, counts[1]).putInt(KEY_EVENING_COUNT, counts[2])
+                .putString(KEY_PERIOD_TIMES, arr.toString()).apply();
+        com.example.timetable.repository.TimetableRepository.getInstance(context).refreshSchedule();
     }
 
     // --- 显示模式 ---

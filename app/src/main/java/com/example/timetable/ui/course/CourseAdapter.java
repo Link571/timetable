@@ -10,7 +10,6 @@ import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.data.model.Course;
-import com.example.timetable.data.model.Semester;
 import com.example.timetable.databinding.ItemCourseBinding;
 import com.example.timetable.util.WeekPatternUtils;
 
@@ -18,8 +17,6 @@ public class CourseAdapter extends ListAdapter<Course, CourseAdapter.CourseViewH
 
     private final OnCourseClickListener listener;
     private int totalWeeks = 16;
-    private Semester semester;
-    private int currentWeek = 1;
 
     public interface OnCourseClickListener {
         void onCourseClick(Course course);
@@ -31,12 +28,9 @@ public class CourseAdapter extends ListAdapter<Course, CourseAdapter.CourseViewH
     }
 
     public void setTotalWeeks(int totalWeeks) {
+        if (this.totalWeeks == totalWeeks) return;
         this.totalWeeks = totalWeeks;
-    }
-
-    public void setSemesterInfo(Semester semester, int currentWeek) {
-        this.semester = semester;
-        this.currentWeek = currentWeek;
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     private static final DiffUtil.ItemCallback<Course> DIFF_CALLBACK = new DiffUtil.ItemCallback<Course>() {
@@ -50,7 +44,12 @@ public class CourseAdapter extends ListAdapter<Course, CourseAdapter.CourseViewH
             return oldItem.getName().equals(newItem.getName())
                 && oldItem.getDayOfWeek() == newItem.getDayOfWeek()
                 && oldItem.getStartPeriod() == newItem.getStartPeriod()
-                && oldItem.getColor() == newItem.getColor();
+                    && oldItem.getDuration() == newItem.getDuration()
+                    && java.util.Objects.equals(oldItem.getTeacher(), newItem.getTeacher())
+                    && java.util.Objects.equals(oldItem.getNotes(), newItem.getNotes())
+                    && oldItem.getClassroom().equals(newItem.getClassroom())
+                    && oldItem.getWeekPattern().equals(newItem.getWeekPattern())
+                    && oldItem.getColor() == newItem.getColor();
         }
     };
 
@@ -84,12 +83,7 @@ public class CourseAdapter extends ListAdapter<Course, CourseAdapter.CourseViewH
                 (course.getTeacher() != null && !course.getTeacher().isEmpty() ? course.getTeacher() : "") +
                 "  " + course.getClassroom()
             );
-            String dayInfo;
-            if (semester != null) {
-                dayInfo = WeekPatternUtils.getDateForDay(semester, currentWeek, course.getDayOfWeek());
-            } else {
-                dayInfo = WeekPatternUtils.getDayName(course.getDayOfWeek());
-            }
+            String dayInfo = WeekPatternUtils.getDayName(course.getDayOfWeek());
             String timeInfo = dayInfo + " 第" + course.getStartPeriod() + "节";
             if (course.getDuration() > 1) {
                 timeInfo += "-" + (course.getStartPeriod() + course.getDuration() - 1) + "节";

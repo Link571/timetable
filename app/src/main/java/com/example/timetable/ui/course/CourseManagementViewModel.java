@@ -33,7 +33,9 @@ public class CourseManagementViewModel extends AndroidViewModel {
                     allCourses.postValue(courses);
                 });
             } else {
-                allCourses.postValue(new java.util.ArrayList<>());
+                if (currentCoursesSource != null) allCourses.removeSource(currentCoursesSource);
+                currentCoursesSource = null;
+                allCourses.setValue(new java.util.ArrayList<>());
             }
         });
     }
@@ -41,6 +43,8 @@ public class CourseManagementViewModel extends AndroidViewModel {
     public LiveData<List<Course>> getAllCourses() { return allCourses; }
 
     public LiveData<Semester> getActiveSemester() { return repository.getActiveSemester(); }
+
+    public void restore(Course course) { repository.insertCourse(course); }
 
     public void deleteCourse(Course course) {
         repository.deleteCourse(course);

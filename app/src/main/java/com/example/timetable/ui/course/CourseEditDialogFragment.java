@@ -46,7 +46,9 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
     private int presetPeriod;
     private int selectedColor;
     private String selectedPatternType = WeekPatternUtils.PRESET_ALL;
-    private List<Integer> customWeeks = new ArrayList<>();
+    private int occurrence;
+    private Semester editingSemester;
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
 
     public static CourseEditDialogFragment newInstance(@Nullable Course course, int dayOfWeek, int startPeriod) {
         CourseEditDialogFragment fragment = new CourseEditDialogFragment();
@@ -64,6 +66,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         repository = TimetableRepository.getInstance(requireContext());
         if (getArguments() != null) {
             existingCourse = (Course) getArguments().getSerializable(ARG_COURSE);
+            occurrence = getArguments().getInt("occurrence", 0);
             presetDay = getArguments().getInt(ARG_DAY, 0);
             presetPeriod = getArguments().getInt(ARG_PERIOD, 0);
         }
@@ -102,6 +105,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         binding.btnSave.setOnClickListener(v -> saveCourse());
         binding.btnDelete.setOnClickListener(v -> deleteCourse());
 
+        binding.btnSave.setEnabled(false);
         executor.execute(() -> {
             Semester semester = repository.getActiveSemesterSync();
             int autoColor = selectedColor;
@@ -111,15 +115,26 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             }
             final int finalColor = autoColor;
 
-            requireActivity().runOnUiThread(() -> {
+            main.post(() -> {
+                if (binding == null || binding.getRoot() != view || !isAdded()) return;
+                editingSemester = semester;
+                binding.btnSave.setEnabled(true);
                 if (existingCourse == null) {
                     selectedColor = finalColor;
+                    for (int i = 0; i < ColorUtils.PREDEFINED_COLORS.length; i++) {
+                        if (ColorUtils.PREDEFINED_COLORS[i] == finalColor) binding.colorPicker.getChildAt(i).performClick();
+                    }
                 }
                 setupWeekChips(semester);
 
                 if (existingCourse != null) {
                     fillExistingData(existingCourse, semester);
-                    binding.btnDelete.setVisibility(View.VISIBLE);
+                    binding.btnDelete.setVisibility(occurrence == 0 ? View.VISIBLE : View.GONE);
+                    if (occurrence > 0) {
+                        binding.weekPanel.setVisibility(View.GONE);
+                        binding.customWeekGroup.setVisibility(View.GONE);
+                        binding.btnSave.setText("仅调整第 " + occurrence + " 周");
+                    } else if (occurrence == -1) binding.btnSave.setText("保存副本");
                 } else {
                     binding.btnDelete.setVisibility(View.GONE);
                     binding.chipAll.setChecked(true);
@@ -150,6 +165,8 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         binding.npDuration.setMinValue(1);
         binding.npDuration.setMaxValue(4);
         binding.npDuration.setValue(1);
+        binding.npStartPeriod.setOnValueChangedListener((picker, oldValue, value) ->
+                binding.npDuration.setMaxValue(Math.min(4, picker.getMaxValue() - value + 1)));
     }
 
     private void setupWeekChips(Semester semester) {
@@ -262,7 +279,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             binding.chipEven.setChecked(true);
         } else {
             binding.chipCustom.setChecked(true);
-            customWeeks = new ArrayList<>(pattern);
+
             for (int i = 0; i < binding.customWeekGroup.getChildCount(); i++) {
                 Chip chip = (Chip) binding.customWeekGroup.getChildAt(i);
                 if (pattern.contains(chip.getTag())) {
@@ -285,72 +302,61 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             return;
         }
 
+        Semester semester = editingSemester;
+        if (semester == null) {
+            Toast.makeText(requireContext(), "请先创建学期", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        binding.npStartPeriod.clearFocus();
+        binding.npDuration.clearFocus();
+        if (!com.example.timetable.util.ScheduleRules.validSpan(binding.npStartPeriod.getValue(),
+                binding.npDuration.getValue(), binding.npStartPeriod.getMaxValue())) {
+            Toast.makeText(requireContext(), "连课超出当天最后一节", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        List<Integer> custom = new ArrayList<>();
+        for (int i = 0; i < binding.customWeekGroup.getChildCount(); i++) {
+            Chip chip = (Chip) binding.customWeekGroup.getChildAt(i);
+            if (chip.isChecked()) custom.add((Integer) chip.getTag());
+        }
+        List<Integer> finalWeeks = WeekPatternUtils.generatePattern(semester.getTotalWeeks(), selectedPatternType, custom);
+        if (occurrence > 0) finalWeeks = Collections.singletonList(occurrence);
+        if (finalWeeks.isEmpty()) {
+            Toast.makeText(requireContext(), "请选择至少一周", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Course course = new Course();
+        if (existingCourse != null && occurrence != -1) course.setId(existingCourse.getId());
+        course.setName(name);
+        course.setTeacher(binding.etTeacher.getText().toString().trim());
+        course.setClassroom(classroom);
+        course.setDayOfWeek(binding.spinnerDay.getSelectedItemPosition() + 1);
+        course.setStartPeriod(binding.npStartPeriod.getValue());
+        course.setDuration(binding.npDuration.getValue());
+        course.setWeekPattern(finalWeeks);
+        course.setColor(selectedColor);
+        course.setSemesterId(semester.getId());
+        course.setNotes(binding.etNotes.getText().toString().trim());
+        View root = binding.getRoot();
+        binding.btnSave.setEnabled(false);
         executor.execute(() -> {
-            Semester semester = repository.getActiveSemesterSync();
-            if (semester == null) {
-                requireActivity().runOnUiThread(() ->
-                    Toast.makeText(requireContext(), "请先在设置中创建学期", Toast.LENGTH_SHORT).show());
-                return;
-            }
-
-            List<Integer> finalWeeks;
-            if (WeekPatternUtils.PRESET_CUSTOM.equals(selectedPatternType)) {
-                finalWeeks = new ArrayList<>();
-                for (int i = 0; i < binding.customWeekGroup.getChildCount(); i++) {
-                    Chip chip = (Chip) binding.customWeekGroup.getChildAt(i);
-                    if (chip.isChecked()) {
-                        finalWeeks.add((Integer) chip.getTag());
-                    }
-                }
-                if (finalWeeks.isEmpty()) {
-                    requireActivity().runOnUiThread(() ->
-                        Toast.makeText(requireContext(), "请选择至少一周", Toast.LENGTH_SHORT).show());
+            List<Course> conflicts = findConflicts(course, repository.getCoursesBySemesterSync(semester.getId()));
+            main.post(() -> {
+                if (binding == null || binding.getRoot() != root || !isAdded() || isStateSaved()) return;
+                if (conflicts.isEmpty()) {
+                    doSaveCourse(course);
                     return;
                 }
-            } else {
-                finalWeeks = WeekPatternUtils.generatePattern(semester.getTotalWeeks(), selectedPatternType, null);
-            }
-
-            Course course = existingCourse != null ? existingCourse : new Course();
-            course.setName(name);
-            course.setTeacher(binding.etTeacher.getText().toString().trim());
-            course.setClassroom(classroom);
-            course.setDayOfWeek(binding.spinnerDay.getSelectedItemPosition() + 1);
-            course.setStartPeriod(binding.npStartPeriod.getValue());
-            course.setDuration(binding.npDuration.getValue());
-            course.setWeekPattern(finalWeeks);
-            course.setColor(selectedColor);
-            course.setSemesterId(semester.getId());
-            course.setNotes(binding.etNotes.getText().toString().trim());
-
-            List<Course> allCourses = repository.getCoursesBySemesterSync(semester.getId());
-            List<Course> conflicts = findConflicts(course, allCourses);
-
-            if (!conflicts.isEmpty()) {
-                String[] dayNames = {"", "周一", "周二", "周三", "周四", "周五", "周六", "周日"};
-                Course conflict = conflicts.get(0);
-                int confEnd = conflict.getStartPeriod() + conflict.getDuration() - 1;
-                String msg = getString(R.string.course_conflict_message,
-                    course.getName(),
-                    conflict.getName(),
-                    dayNames[conflict.getDayOfWeek()],
-                    conflict.getStartPeriod(),
-                    confEnd);
-
-                requireActivity().runOnUiThread(() ->
-                    new AlertDialog.Builder(requireContext())
+                binding.btnSave.setEnabled(true);
+                Course other = conflicts.get(0);
+                new AlertDialog.Builder(requireContext())
                         .setTitle(R.string.course_conflict_title)
-                        .setMessage(msg)
-                        .setPositiveButton("仍然保存", (d, w) -> executor.execute(() -> {
-                            doSaveCourse(course);
-                            requireActivity().runOnUiThread(this::dismiss);
-                        }))
-                        .setNegativeButton("取消", null)
-                        .show());
-            } else {
-                doSaveCourse(course);
-                requireActivity().runOnUiThread(this::dismiss);
-            }
+                        .setMessage(getString(R.string.course_conflict_message, course.getName(), other.getName(),
+                                WeekPatternUtils.getDayName(other.getDayOfWeek()), other.getStartPeriod(),
+                                other.getStartPeriod() + other.getDuration() - 1))
+                        .setPositiveButton("仍然保存", (d, w) -> doSaveCourse(course))
+                        .setNegativeButton("取消", null).show();
+            });
         });
     }
 
@@ -362,7 +368,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         List<Integer> newWeeks = newCourse.getWeekPattern();
 
         for (Course existing : allCourses) {
-            if (existingCourse != null && existing.getId() == existingCourse.getId()) continue;
+            if (occurrence != -1 && existingCourse != null && existing.getId() == existingCourse.getId()) continue;
             if (existing.getDayOfWeek() != newDay) continue;
             int exStart = existing.getStartPeriod();
             int exEnd = exStart + existing.getDuration();
@@ -374,11 +380,17 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
     }
 
     private void doSaveCourse(Course course) {
-        if (existingCourse != null) {
-            repository.updateCourse(course);
-        } else {
-            repository.insertCourse(course);
-        }
+        if (binding == null) return;
+        View root = binding.getRoot();
+        binding.btnSave.setEnabled(false);
+        repository.saveCourse(course, occurrence, success -> {
+            if (binding == null || binding.getRoot() != root || !isAdded()) return;
+            if (success) dismissAllowingStateLoss();
+            else {
+                binding.btnSave.setEnabled(true);
+                Toast.makeText(requireContext(), "保存失败，请检查当前学期", Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void deleteCourse() {

@@ -1,21 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Theme.Timetable" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Timetable" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">@color/blue_primary_light</item>
         <item name="colorPrimaryVariant">@color/blue_primary</item>
         <item name="colorOnPrimary">@color/black</item>
         <item name="colorSecondary">@color/accent_light</item>
         <item name="colorSecondaryVariant">@color/accent</item>
         <item name="colorOnSecondary">@color/black</item>
-        <item name="android:colorBackground">#0F172A</item>
-        <item name="colorSurface">#172033</item>
-        <item name="android:textColorPrimary">#F8FAFC</item>
-        <item name="android:textColorSecondary">#CBD5E1</item>
+        <item name="android:colorBackground">@color/background_light</item>
+        <item name="colorSurface">@color/surface_light</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
         <item name="materialButtonStyle">@style/Widget.Timetable.Button</item>
         <item name="materialCardViewStyle">@style/Widget.Timetable.Card</item>
         <item name="bottomNavigationStyle">@style/Widget.Timetable.BottomNavigation</item>
         <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
-        <item name="android:navigationBarColor">#172033</item>
+        <item name="android:navigationBarColor">@color/surface_light</item>
         <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">false</item>
     </style>

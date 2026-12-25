@@ -39,11 +39,12 @@ public class CourseSlotDialogFragment extends BottomSheetDialogFragment {
     private int dayOfWeek;
     private int period;
 
-    public static CourseSlotDialogFragment newInstance(int dayOfWeek, int period) {
+    public static CourseSlotDialogFragment newInstance(int dayOfWeek, int period, int week) {
         CourseSlotDialogFragment fragment = new CourseSlotDialogFragment();
         Bundle args = new Bundle();
         args.putInt(ARG_DAY, dayOfWeek);
         args.putInt(ARG_PERIOD, period);
+        args.putInt("week", week);
         fragment.setArguments(args);
         return fragment;
     }
@@ -86,10 +87,12 @@ public class CourseSlotDialogFragment extends BottomSheetDialogFragment {
         String[] dayNames = {"", "周一", "周二", "周三", "周四", "周五", "周六", "周日"};
         binding.tvSlotTitle.setText(dayNames[dayOfWeek] + " 第" + period + "节");
 
+        int week = requireArguments().getInt("week");
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
         executor.execute(() -> {
             Semester semester = repository.getActiveSemesterSync();
             if (semester == null) {
-                requireActivity().runOnUiThread(() -> dismiss());
+                main.post(() -> { if (binding != null && binding.getRoot() == view) dismissAllowingStateLoss(); });
                 return;
             }
             List<Course> dayCourses = repository.getCoursesBySemesterAndDaySync(
@@ -97,12 +100,13 @@ public class CourseSlotDialogFragment extends BottomSheetDialogFragment {
             List<Course> matched = new ArrayList<>();
             for (Course c : dayCourses) {
                 int endPeriod = c.getStartPeriod() + c.getDuration();
-                if (period >= c.getStartPeriod() && period < endPeriod) {
+                if (c.getWeekPattern().contains(week) && period >= c.getStartPeriod() && period < endPeriod) {
                     matched.add(c);
                 }
             }
 
-            requireActivity().runOnUiThread(() -> {
+            main.post(() -> {
+                if (binding == null || binding.getRoot() != view || !isAdded()) return;
                 String timeStr = WeekPatternUtils.getPeriodTime(requireContext(), period);
                 if (timeStr != null && !timeStr.isEmpty()) {
                     binding.tvSlotTime.setText(timeStr);
@@ -161,6 +165,25 @@ public class CourseSlotDialogFragment extends BottomSheetDialogFragment {
             dialog.show(fm, "CourseEditDialog");
         });
 
+        itemBinding.changeOnce.setOnClickListener(v -> {
+            int week = requireArguments().getInt("week");
+            new android.app.AlertDialog.Builder(requireContext()).setTitle(course.getName() + " · 第 " + week + " 周")
+                    .setItems(new String[]{"仅本周调课", "仅本周停课", "复制课程"}, (dialog, action) -> {
+                        if (action == 1) {
+                            new android.app.AlertDialog.Builder(requireContext())
+                                    .setMessage("确认取消这一次上课和提醒？").setNegativeButton("返回", null)
+                                    .setPositiveButton("停课", (d,w) -> {
+                                        repository.skipWeek(course.getId(), week);
+                                        dismiss();
+                                    }).show();
+                            return;
+                        }
+                        CourseEditDialogFragment editor = CourseEditDialogFragment.newInstance(course, dayOfWeek, period);
+                        editor.requireArguments().putInt("occurrence", action == 0 ? week : -1);
+                        editor.show(getParentFragmentManager(), "CourseEditDialog");
+                        dismiss();
+                    }).show();
+        });
         binding.containerCourses.addView(itemBinding.getRoot());
     }
 

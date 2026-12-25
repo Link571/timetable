@@ -13,4 +13,8 @@
         <item name="android:windowSplashScreenBackground">@color/surface_light</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/app_logo</item>
     </style>
+    <style name="CampusLaunch" parent="Theme.Timetable">
+        <item name="android:windowSplashScreenBackground">@color/morning_sky</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/campus_launcher</item>
+    </style>
 </resources>

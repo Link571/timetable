@@ -36,61 +36,49 @@ public class TimetableViewModel extends AndroidViewModel {
         super(application);
         repository = TimetableRepository.getInstance(application);
 
-        // 初始化空网格（根据配置的节次数动态生成，含午休/晚修分隔行）
-        int morningCount = PreferenceUtils.getMorningCount(application);
-        int afternoonCount = PreferenceUtils.getAfternoonCount(application);
-        int eveningCount = PreferenceUtils.getEveningCount(application);
-        int totalPeriods = morningCount + afternoonCount + eveningCount;
-
-        List<GridItem> initialItems = new ArrayList<>();
-        for (int p = 1; p <= morningCount; p++) {
-            initialItems.add(GridItem.period(p, new Course[8]));
-        }
-        initialItems.add(GridItem.breakRow("午休"));
-        for (int p = morningCount + 1; p <= morningCount + afternoonCount; p++) {
-            initialItems.add(GridItem.period(p, new Course[8]));
-        }
-        initialItems.add(GridItem.breakRow("晚修"));
-        for (int p = morningCount + afternoonCount + 1; p <= totalPeriods; p++) {
-            initialItems.add(GridItem.period(p, new Course[8]));
-        }
-        gridData.setValue(initialItems);
-        weekInfo.setValue("");
+        rebuildGrid();
 
         LiveData<Semester> activeSemesterLiveData = repository.getActiveSemester();
         gridData.addSource(activeSemesterLiveData, semester -> {
-            activeSemester = semester;
-            if (currentCoursesSource != null) {
-                gridData.removeSource(currentCoursesSource);
-                currentCoursesSource = null;
-            }
-
             if (semester != null) {
                 if (semester.getId() != lastLoadedSemesterId) {
+                    activeSemester = semester;
+                    if (currentCoursesSource != null) {
+                        gridData.removeSource(currentCoursesSource);
+                        currentCoursesSource = null;
+                    }
                     // 首次加载或切换学期：根据日期自动计算当前周次
                     int autoWeek = calculateCurrentWeek(semester);
-                    currentWeek.postValue(autoWeek);
-                    if (autoWeek != semester.getCurrentWeek()) {
-                        repository.setCurrentWeek(semester.getId(), autoWeek);
-                    }
+                    currentWeek.setValue(autoWeek);
+                    allCourses = new ArrayList<>();
                     lastLoadedSemesterId = semester.getId();
                 } else {
-                    // 同一学期内 DB 更新（如手动切周）：直接使用 DB 中的值
-                    currentWeek.postValue(semester.getCurrentWeek());
+                    boolean changed = activeSemester.getStartDate() != semester.getStartDate()
+                            || activeSemester.getTotalWeeks() != semester.getTotalWeeks();
+                    activeSemester = semester;
+                    if (changed) showToday();
+                    else rebuildGrid();
                 }
-                currentCoursesSource = repository.getCoursesBySemester(semester.getId());
-                gridData.addSource(currentCoursesSource, courses -> {
-                    allCourses = courses != null ? courses : new ArrayList<>();
-                    rebuildGrid();
-                });
+                if (currentCoursesSource == null) {
+                    currentCoursesSource = repository.getCoursesBySemester(semester.getId());
+                    gridData.addSource(currentCoursesSource, courses -> {
+                        allCourses = courses != null ? courses : new ArrayList<>();
+                        rebuildGrid();
+                    });
+                }
                 return;
             }
 
             // 无活跃学期时返回空列表，清空状态
+            activeSemester = null;
+            if (currentCoursesSource != null) {
+                gridData.removeSource(currentCoursesSource);
+                currentCoursesSource = null;
+            }
             lastLoadedSemesterId = -1;
             allCourses = new ArrayList<>();
-            currentWeek.postValue(1);
-            weekInfo.postValue("");
+            currentWeek.setValue(1);
+            weekInfo.setValue("");
             rebuildGrid();
         });
     }
@@ -115,25 +103,18 @@ public class TimetableViewModel extends AndroidViewModel {
         rebuildGrid();
     }
 
-    public void nextWeek() {
-        if (activeSemester == null) return;
-        int week = currentWeek.getValue() != null ? currentWeek.getValue() : 1;
-        if (week < activeSemester.getTotalWeeks()) {
-            currentWeek.setValue(week + 1);
-            repository.setCurrentWeek(activeSemester.getId(), week + 1);
-            rebuildGrid();
-        }
+    public void nextWeek() { selectWeek(currentWeek.getValue() + 1); }
+    public void prevWeek() { selectWeek(currentWeek.getValue() - 1); }
+    public Semester semester() { return activeSemester; }
+
+    public void selectWeek(int week) {
+        if (week < 1 || week > getTotalWeeks()) return;
+        currentWeek.setValue(week);
+        rebuildGrid();
     }
 
-    public void prevWeek() {
-        int week = currentWeek.getValue() != null ? currentWeek.getValue() : 1;
-        if (week > 1) {
-            currentWeek.setValue(week - 1);
-            if (activeSemester != null) {
-                repository.setCurrentWeek(activeSemester.getId(), week - 1);
-            }
-            rebuildGrid();
-        }
+    public void showToday() {
+        if (activeSemester != null) selectWeek(calculateCurrentWeek(activeSemester));
     }
 
     /**
@@ -147,14 +128,15 @@ public class TimetableViewModel extends AndroidViewModel {
         int week = currentWeek.getValue() != null ? currentWeek.getValue() : 1;
 
         if (activeSemester != null) {
-            weekInfo.postValue(DateUtils.formatWeekInfo(week, activeSemester.getTotalWeeks()));
+            weekInfo.setValue("第 " + week + " 周 ▾");
             String[] dates = new String[8];
             for (int d = 1; d <= 7; d++) {
                 dates[d] = DateUtils.formatDateShort(activeSemester.getStartDate(), week, d);
             }
-            headerDates.postValue(dates);
+            headerDates.setValue(dates);
         } else {
-            weekInfo.postValue("第" + week + "周");
+            weekInfo.setValue("我的课表");
+            headerDates.setValue(new String[8]);
         }
 
         int morningCount = PreferenceUtils.getMorningCount(getApplication());
@@ -167,19 +149,19 @@ public class TimetableViewModel extends AndroidViewModel {
 
         for (int p = 1; p <= morningCount; p++) {
             periodToIndex.put(p, items.size());
-            items.add(GridItem.period(p, new Course[8]));
+            items.add(GridItem.period(p));
         }
         items.add(GridItem.breakRow("午休"));
 
         for (int p = morningCount + 1; p <= morningCount + afternoonCount; p++) {
             periodToIndex.put(p, items.size());
-            items.add(GridItem.period(p, new Course[8]));
+            items.add(GridItem.period(p));
         }
         items.add(GridItem.breakRow("晚修"));
 
         for (int p = morningCount + afternoonCount + 1; p <= totalPeriods; p++) {
             periodToIndex.put(p, items.size());
-            items.add(GridItem.period(p, new Course[8]));
+            items.add(GridItem.period(p));
         }
 
         for (Course course : allCourses) {
@@ -188,17 +170,57 @@ public class TimetableViewModel extends AndroidViewModel {
                 if (day >= 1 && day <= 7) {
                     int startPeriod = course.getStartPeriod();
                     int duration = course.getDuration();
+                    if (!com.example.timetable.util.ScheduleRules.validSpan(startPeriod, duration, totalPeriods)) continue;
                     for (int offset = 0; offset < duration; offset++) {
                         int period = startPeriod + offset;
                         Integer idx = periodToIndex.get(period);
                         if (idx != null && idx < items.size()) {
-                            items.get(idx).courses[day] = course;
+                            items.get(idx).at(day).add(course);
                         }
                     }
                 }
             }
         }
 
-        gridData.postValue(items);
+        gridData.setValue(items);
+    }
+
+    static boolean inProgress(Course c, String[] times, int now) {
+        int end = c.getStartPeriod() + c.getDuration() - 1;
+        if (c.getStartPeriod() < 1 || end > times.length) return false;
+        String[] range = times[end - 1].split("-");
+        return range.length == 2 && now >= com.example.timetable.util.ScheduleRules.minutes(times[c.getStartPeriod()-1].split("-")[0])
+                && now < com.example.timetable.util.ScheduleRules.minutes(range[1]);
+    }
+
+    int today() {
+        if (activeSemester == null || currentWeek.getValue() != DateUtils.teachingWeek(activeSemester)) return 0;
+        return (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
+    }
+
+    String summary() {
+        if (activeSemester == null) return "设置开学日期和教学周数，开始安排课程";
+        int day = today();
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int minute = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
+        String[] times = PreferenceUtils.getPeriodTimes(getApplication());
+        int count = 0;
+        for (Course c : allCourses) {
+            if (!c.getWeekPattern().contains(currentWeek.getValue())
+                    || !com.example.timetable.util.ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), times.length)) continue;
+            count++;
+            if (c.getDayOfWeek() != day) continue;
+            String start = times[c.getStartPeriod()-1].split("-")[0];
+            int delta = com.example.timetable.util.ScheduleRules.minutes(start) - minute;
+            boolean live = inProgress(c, times, minute);
+            if (live || delta > 0) return (live ? "正在上课" : "下一节 · " + delta + " 分钟后")
+                    + "\n" + c.getName() + "  ·  " + start + "  ·  " + c.getClassroom();
+        }
+        if (day == 0) {
+            int actual = DateUtils.teachingWeek(activeSemester);
+            String label = actual != 0 ? "预览" : (now.getTimeInMillis() < activeSemester.getStartDate() ? "尚未开学" : "学期已结束");
+            return label + "  ·  第 " + currentWeek.getValue() + " 周共 " + count + " 次课";
+        }
+        return count == 0 ? "本周暂无课程，点击空白时段添加" : "今天没有待上的课";
     }
 }

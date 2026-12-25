@@ -1,16 +1,13 @@
 package com.example.timetable;
 
-import android.Manifest;
-import android.content.pm.PackageManager;
-import android.os.Build;
 import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+
 
 import com.example.timetable.databinding.ActivityMainBinding;
 import com.example.timetable.util.NotificationHelper;
-import com.example.timetable.util.PreferenceUtils;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
-import androidx.core.content.ContextCompat;
 import androidx.navigation.NavController;
 import androidx.navigation.Navigation;
 import androidx.navigation.ui.NavigationUI;
@@ -21,34 +18,34 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        setTheme(R.style.Theme_Timetable);
         super.onCreate(savedInstanceState);
 
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        if (savedInstanceState == null && android.content.Intent.ACTION_MAIN.equals(getIntent().getAction())) {
+            showCampusIntro();
+        }
 
         NotificationHelper.createNotificationChannel(this);
-        requestNotificationPermissionIfNeeded();
-
-        // Apply saved theme color to status bar
-        int themeColor = PreferenceUtils.getThemeColor(this);
-        getWindow().setStatusBarColor(themeColor);
-        getWindow().setNavigationBarColor(themeColor);
+        com.example.timetable.repository.TimetableRepository.getInstance(this).refreshSchedule();
 
         NavController navController = Navigation.findNavController(this, R.id.nav_host_fragment_activity_main);
         NavigationUI.setupWithNavController(binding.navView, navController);
     }
 
-    private void requestNotificationPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-            == PackageManager.PERMISSION_GRANTED) {
-            return;
-        }
-
-        ActivityCompat.requestPermissions(
-            this,
-            new String[]{Manifest.permission.POST_NOTIFICATIONS},
-            1001);
+    private void showCampusIntro() {
+        if (android.provider.Settings.Global.getFloat(getContentResolver(),
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) return;
+        ViewGroup root = binding.getRoot();
+        View intro = getLayoutInflater().inflate(R.layout.campus_intro, root, false);
+        intro.setElevation(32 * getResources().getDisplayMetrics().density);
+        root.addView(intro);
+        intro.setOnClickListener(v -> {
+            v.animate().cancel();
+            root.removeView(v);
+        });
+        intro.animate().alpha(0f).setStartDelay(700L).setDuration(220L)
+                .withEndAction(() -> root.removeView(intro)).start();
     }
-
 }

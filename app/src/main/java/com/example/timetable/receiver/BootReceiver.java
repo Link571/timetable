@@ -17,24 +17,16 @@ public class BootReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) {
-            if (!PreferenceUtils.isReminderEnabled(context)) return;
-
-            PendingResult pendingResult = goAsync();
-            Context appContext = context.getApplicationContext();
-            AppExecutors.getInstance().diskIO().execute(() -> {
-                try {
-                    TimetableRepository repository = TimetableRepository.getInstance(appContext);
-                    Semester semester = repository.getActiveSemesterSync();
-                    if (semester != null) {
-                        List<Course> courses = repository.getCoursesBySemesterSync(semester.getId());
-                        int advanceMin = PreferenceUtils.getReminderMinutes(appContext);
-                        NotificationHelper.scheduleAllReminders(appContext, courses, semester, advanceMin);
-                    }
-                } finally {
-                    pendingResult.finish();
-                }
-            });
-        }
+        String action = intent.getAction();
+        if (!Intent.ACTION_BOOT_COMPLETED.equals(action) && !Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+                && !Intent.ACTION_TIME_CHANGED.equals(action) && !Intent.ACTION_TIMEZONE_CHANGED.equals(action)) return;
+        PendingResult result = goAsync();
+        AppExecutors.getInstance().diskIO().execute(() -> {
+            try {
+                TimetableRepository.getInstance(context).handleAlarm(0L);
+            } finally {
+                result.finish();
+            }
+        });
     }
 }

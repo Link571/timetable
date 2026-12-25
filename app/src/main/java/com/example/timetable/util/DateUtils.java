@@ -58,13 +58,17 @@ public class DateUtils {
      * @return 计算出的当前周次（1-based）
      */
     public static int calculateCurrentWeek(long startDate, int totalWeeks) {
-        long today = getTodayStart();
-        long diff = today - startDate;
-        // 起始周为第1周，所以 diff/7天 + 1
-        int autoWeek = (int) (diff / (7L * MILLIS_PER_DAY)) + 1;
-        if (autoWeek < 1) autoWeek = 1;
-        if (autoWeek > totalWeeks) autoWeek = totalWeeks;
-        return autoWeek;
+        return Math.max(1, Math.min(totalWeeks, weekAt(startDate, getTodayStart())));
+    }
+
+    public static int teachingWeek(com.example.timetable.data.model.Semester semester) {
+        int week = weekAt(semester.getStartDate(), getTodayStart());
+        return week >= 1 && week <= semester.getTotalWeeks() ? week : 0;
+    }
+
+    public static int weekAt(long start, long date) {
+        long days = Math.round((date - start) / (double) MILLIS_PER_DAY);
+        return (int) Math.floorDiv(days, 7L) + 1;
     }
 
     /**
@@ -78,11 +82,9 @@ public class DateUtils {
      */
     public static Calendar getDateForDay(long semesterStartDate, int week, int dayOfWeek) {
         // 从学期起始日（周一）偏移：(周数-1)*7天 + (星期几-1)天
-        long dayMillis = semesterStartDate
-            + (week - 1) * 7L * MILLIS_PER_DAY
-            + (dayOfWeek - 1) * MILLIS_PER_DAY;
         Calendar cal = Calendar.getInstance();
-        cal.setTimeInMillis(dayMillis);
+        cal.setTimeInMillis(semesterStartDate);
+        cal.add(Calendar.DAY_OF_MONTH, (week - 1) * 7 + dayOfWeek - 1);
         cal.set(Calendar.HOUR_OF_DAY, 0);
         cal.set(Calendar.MINUTE, 0);
         cal.set(Calendar.SECOND, 0);

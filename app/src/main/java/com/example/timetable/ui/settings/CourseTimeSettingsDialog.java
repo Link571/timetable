@@ -82,7 +82,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
             secTitle.setText(sectionTitles[sec]);
             secTitle.setTextSize(17);
             secTitle.setTypeface(null, android.graphics.Typeface.BOLD);
-            secTitle.setTextColor(0xFF333333);
+            secTitle.setTextColor(context.getColor(R.color.text_primary));
             secTitle.setPadding(0, (int) (12 * density), 0, (int) (8 * density));
             rootLayout.addView(secTitle);
 
@@ -116,28 +116,32 @@ public class CourseTimeSettingsDialog extends DialogFragment {
         scrollView.addView(rootLayout);
         builder.setView(scrollView);
 
-        builder.setPositiveButton(R.string.save, (dialog, which) -> {
-            int total = counts[0] + counts[1] + counts[2];
-            String[] newTimes = new String[total];
-            for (int i = 0; i < total; i++) {
-                String start = startBtnList.get(i).getText().toString().trim();
-                String end = endBtnList.get(i).getText().toString().trim();
-                if (start.isEmpty() || end.isEmpty()) {
-                    newTimes[i] = (i < PreferenceUtils.DEFAULT_PERIOD_TIMES.length)
-                        ? PreferenceUtils.DEFAULT_PERIOD_TIMES[i]
-                        : String.format("%02d:00-%02d:45", 8 + i, 8 + i);
-                } else {
-                    newTimes[i] = start + "-" + end;
-                }
-            }
-            PreferenceUtils.setMorningCount(context, counts[0]);
-            PreferenceUtils.setAfternoonCount(context, counts[1]);
-            PreferenceUtils.setEveningCount(context, counts[2]);
-            PreferenceUtils.setPeriodTimes(context, newTimes);
-        });
+        builder.setPositiveButton(R.string.save, null);
         builder.setNegativeButton(R.string.cancel, null);
-
-        return builder.create();
+        AlertDialog dialog = builder.create();
+        dialog.setOnShowListener(ignored -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String[] times = new String[startBtnList.size()];
+            for (int i = 0; i < times.length; i++) {
+                times[i] = startBtnList.get(i).getText() + "-" + endBtnList.get(i).getText();
+            }
+            int invalid = com.example.timetable.util.ScheduleRules.invalidPeriod(times);
+            if (invalid != 0) {
+                android.widget.Toast.makeText(context, "第" + invalid + "节时间无效或与上一节重叠", android.widget.Toast.LENGTH_LONG).show();
+                startBtnList.get(invalid - 1).requestFocus();
+                return;
+            }
+            if (times.length < currentTimes.length) {
+                new AlertDialog.Builder(context).setMessage("减少节次后，超出范围的课程将保留在课程列表中，暂停显示和提醒。")
+                        .setNegativeButton("取消", null).setPositiveButton("继续", (d,w) -> {
+                            PreferenceUtils.saveSchedule(context, counts, times);
+                            dialog.dismiss();
+                        }).show();
+                return;
+            }
+            PreferenceUtils.saveSchedule(context, counts, times);
+            dialog.dismiss();
+        }));
+        return dialog;
     }
 
     /**
@@ -152,7 +156,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
         TextView tvLabel = new TextView(context);
         tvLabel.setText(R.string.period_count_label);
         tvLabel.setTextSize(14);
-        tvLabel.setTextColor(0xFF888888);
+        tvLabel.setTextColor(context.getColor(R.color.text_secondary));
         sliderRow.addView(tvLabel);
 
         Slider slider = new Slider(context);
@@ -169,7 +173,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
         tvCount.setText(String.valueOf(counts[sectionIndex]));
         tvCount.setTextSize(16);
         tvCount.setTypeface(null, android.graphics.Typeface.BOLD);
-        tvCount.setTextColor(0xFF333333);
+        tvCount.setTextColor(context.getColor(R.color.text_primary));
         tvCount.setGravity(android.view.Gravity.CENTER);
         tvCount.setMinWidth((int) (32 * density));
         sliderRow.addView(slider);
@@ -213,7 +217,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
             } else {
                 newTimes[i] = (i < PreferenceUtils.DEFAULT_PERIOD_TIMES.length)
                     ? PreferenceUtils.DEFAULT_PERIOD_TIMES[i]
-                    : String.format("%02d:00-%02d:45", 8 + i, 8 + i);
+                    : "21:00-21:45";
             }
         }
         mutableTimes[0] = newTimes;
@@ -245,7 +249,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
                 TextView labelView = new TextView(context);
                 labelView.setText(label);
                 labelView.setTextSize(13);
-                labelView.setTextColor(0xFF666666);
+                labelView.setTextColor(context.getColor(R.color.text_secondary));
                 LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                     (int) (80 * density), LinearLayout.LayoutParams.WRAP_CONTENT);
                 labelView.setLayoutParams(labelParams);
@@ -258,7 +262,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
                 TextView sep = new TextView(context);
                 sep.setText("—");
                 sep.setTextSize(14);
-                sep.setTextColor(0xFFAAAAAA);
+                sep.setTextColor(context.getColor(R.color.text_secondary));
                 sep.setGravity(android.view.Gravity.CENTER);
                 sep.setPadding((int) (4 * density), 0, (int) (4 * density), 0);
 
@@ -286,7 +290,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
         TextView btn = new TextView(context);
         btn.setText(time);
         btn.setTextSize(14);
-        btn.setTextColor(0xFF333333);
+        btn.setTextColor(context.getColor(R.color.text_primary));
         btn.setGravity(android.view.Gravity.CENTER);
         btn.setClickable(true);
         btn.setFocusable(true);
@@ -296,13 +300,13 @@ public class CourseTimeSettingsDialog extends DialogFragment {
         GradientDrawable normalBg = new GradientDrawable();
         normalBg.setShape(GradientDrawable.RECTANGLE);
         normalBg.setCornerRadius(8 * density);
-        normalBg.setColor(0xFFFFFFFF);
+        normalBg.setColor(context.getColor(R.color.surface_light));
         normalBg.setStroke((int) (1 * density), 0xFFDDDDDD);
 
         GradientDrawable pressedBg = new GradientDrawable();
         pressedBg.setShape(GradientDrawable.RECTANGLE);
         pressedBg.setCornerRadius(8 * density);
-        pressedBg.setColor(0xFFF0F0F0);
+        pressedBg.setColor(context.getColor(R.color.surface_tint));
         pressedBg.setStroke((int) (1.5f * density), 0xFFBBBBBB);
 
         StateListDrawable sld = new StateListDrawable();
@@ -336,7 +340,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
             .setTitleText(getString(R.string.time_picker_title))
             .build();
         picker.addOnPositiveButtonClickListener(d -> {
-            String newTime = String.format("%02d:%02d", picker.getHour(), picker.getMinute());
+            String newTime = String.format(java.util.Locale.ROOT, "%02d:%02d", picker.getHour(), picker.getMinute());
             targetBtn.setText(newTime);
             syncMutableTimes();
         });

@@ -10,12 +10,15 @@ public class CourseReminderReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        String courseName = intent.getStringExtra("course_name");
-        String classroom = intent.getStringExtra("classroom");
-        int periodNumber = intent.getIntExtra("period_number", 0);
-
-        if (courseName != null) {
-            NotificationHelper.showReminderNotification(context, courseName, classroom, periodNumber);
-        }
+        if (!"timetable.NEXT".equals(intent.getAction())) return;
+        long trigger = intent.getLongExtra("trigger", 0L);
+        PendingResult result = goAsync();
+        com.example.timetable.data.AppExecutors.getInstance().diskIO().execute(() -> {
+            try {
+                com.example.timetable.repository.TimetableRepository.getInstance(context).handleAlarm(trigger);
+            } finally {
+                result.finish();
+            }
+        });
     }
 }

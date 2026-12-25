@@ -27,7 +27,6 @@ public class NotificationHelper {
     private static final String TAG = "NotificationHelper";
     private static final String CHANNEL_NAME = "上课提醒";
     /** 一天的毫秒数，用于精确偏移计算，避免 Calendar.WEEK_OF_YEAR 跨年边界问题 */
-    private static final long MILLIS_PER_DAY = 86400000L;
 
     public static void createNotificationChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -39,112 +38,52 @@ public class NotificationHelper {
         }
     }
 
-    /**
-     * 为指定学期中的所有课程批量创建闹钟提醒
-     * 使用毫秒偏移算法计算目标日期时间，避免 Calendar.WEEK_OF_YEAR 在跨年时的边界错误
-     *
-     * @param context        上下文
-     * @param courses        课程列表
-     * @param semester       当前活跃学期
-     * @param advanceMinutes 提前多少分钟提醒
-     */
-    public static void scheduleAllReminders(Context context, List<Course> courses,
-                                            Semester semester, int advanceMinutes) {
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarmManager == null) return;
+    // One pending alarm for the earliest occurrence, regardless of semester size.
+    public static void scheduleNext(Context context, Semester semester, List<Course> courses,
+                                    long firedAt) {
+        AlarmManager manager = context.getSystemService(AlarmManager.class);
+        if (manager == null) return;
+        Intent intent = new Intent(context, CourseReminderReceiver.class).setAction("timetable.NEXT");
+        PendingIntent old = PendingIntent.getBroadcast(context, 0, intent,
+                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
+        if (old != null) manager.cancel(old);
+        if (semester == null || !PreferenceUtils.isReminderEnabled(context)) return;
 
-        cancelAllReminders(context, courses, semester);
-
-        long semesterStart = semester.getStartDate(); // 学期第一周周一的 00:00:00
-
+        long now = System.currentTimeMillis();
+        long next = Long.MAX_VALUE;
+        long advance = PreferenceUtils.getReminderMinutes(context) * 60000L;
+        String[] times = PreferenceUtils.getPeriodTimes(context);
         for (Course course : courses) {
-            List<Integer> weeks = course.getWeekPattern();
-            if (weeks == null || weeks.isEmpty()) continue;
-
-            int dayOfWeek = course.getDayOfWeek(); // 1=周一 ~ 7=周日
-            int startHour = WeekPatternUtils.getPeriodStartHour(context, course.getStartPeriod());
-            int startMinute = WeekPatternUtils.getPeriodStartMinute(context, course.getStartPeriod());
-
-            for (int weekNum : weeks) {
-                // 精确计算目标日期的毫秒时间戳（避免 Calendar.WEEK_OF_YEAR 跨年问题）
-                // offsetDays = (周数-1)*7天 + (星期几-1)天
-                long dayMillis = semesterStart
-                    + (weekNum - 1) * 7L * MILLIS_PER_DAY
-                    + (dayOfWeek - 1) * MILLIS_PER_DAY
-                    + startHour * 3600000L
-                    + startMinute * 60000L
-                    - advanceMinutes * 60000L;
-
-                // 仅安排未来时间的闹钟
-                if (dayMillis <= System.currentTimeMillis()) continue;
-
-                Intent intent = new Intent(context, CourseReminderReceiver.class);
-                intent.putExtra("course_name", course.getName());
-                intent.putExtra("classroom", course.getClassroom());
-                intent.putExtra("period_number", course.getStartPeriod());
-                intent.putExtra("day_of_week", dayOfWeek);
-
-                int requestCode = course.getId() * 1000 + weekNum;
-                PendingIntent pendingIntent = PendingIntent.getBroadcast(
-                    context, requestCode, intent,
-                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-
-                try {
-                    if (canScheduleExactAlarms(alarmManager)) {
-                        alarmManager.setExactAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            dayMillis,
-                            pendingIntent);
-                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        alarmManager.setAndAllowWhileIdle(
-                            AlarmManager.RTC_WAKEUP,
-                            dayMillis,
-                            pendingIntent);
-                    } else {
-                        alarmManager.set(AlarmManager.RTC_WAKEUP, dayMillis, pendingIntent);
-                    }
-                } catch (SecurityException e) {
-                    Log.w(TAG, "Exact alarm permission denied, falling back to inexact alarm.", e);
-                    alarmManager.set(AlarmManager.RTC_WAKEUP, dayMillis, pendingIntent);
+            int period = course.getStartPeriod();
+            if (!ScheduleRules.validSpan(period, course.getDuration(), times.length)) continue;
+            int minutes = ScheduleRules.minutes(times[period - 1].split("-")[0]);
+            if (minutes < 0) continue;
+            for (int week : course.getWeekPattern()) {
+                if (week < 1 || week > semester.getTotalWeeks()) continue;
+                java.util.Calendar start = DateUtils.getDateForDay(semester.getStartDate(), week, course.getDayOfWeek());
+                start.set(java.util.Calendar.HOUR_OF_DAY, minutes / 60);
+                start.set(java.util.Calendar.MINUTE, minutes % 60);
+                long trigger = start.getTimeInMillis() - advance;
+                if (trigger == firedAt && now < start.getTimeInMillis()) {
+                    showReminderNotification(context, course.getName(), course.getClassroom(), period);
+                } else if (trigger > now) {
+                    next = Math.min(next, trigger);
                 }
             }
         }
-    }
-
-    /**
-     * 根据课程的实际周次模式精确取消闹钟
-     * 不再硬编码遍历 1-20 周，改为按课程的 weekPattern 和 semester.totalWeeks 精确取消
-     */
-    public static void cancelAllReminders(Context context, List<Course> courses, Semester semester) {
-        AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
-        if (alarmManager == null) return;
-
-        int totalWeeks = semester != null ? semester.getTotalWeeks() : 20;
-
-        for (Course course : courses) {
-            List<Integer> weeks = course.getWeekPattern();
-            if (weeks != null && !weeks.isEmpty()) {
-                for (int weekNum : weeks) {
-                    cancelSingleReminder(context, alarmManager, course.getId(), weekNum);
-                }
-            } else {
-                // 无周次信息时回退到遍历总周数（保险起见）
-                for (int weekNum = 1; weekNum <= totalWeeks; weekNum++) {
-                    cancelSingleReminder(context, alarmManager, course.getId(), weekNum);
-                }
+        if (next == Long.MAX_VALUE) return;
+        intent.putExtra("trigger", next);
+        PendingIntent alarm = PendingIntent.getBroadcast(context, 0, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        try {
+            if (canScheduleExactAlarms(manager)) {
+                manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm);
+                return;
             }
+        } catch (SecurityException denied) {
+            Log.w(TAG, "Exact alarms unavailable", denied);
         }
-    }
-
-    private static void cancelSingleReminder(Context context, AlarmManager alarmManager,
-                                              int courseId, int weekNum) {
-        Intent intent = new Intent(context, CourseReminderReceiver.class);
-        int requestCode = courseId * 1000 + weekNum;
-        PendingIntent pendingIntent = PendingIntent.getBroadcast(
-            context, requestCode, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-        alarmManager.cancel(pendingIntent);
-        pendingIntent.cancel();
+        manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm);
     }
 
     public static void showReminderNotification(Context context, String courseName,
@@ -156,6 +95,8 @@ public class NotificationHelper {
 
         String timeInfo = WeekPatternUtils.getPeriodTime(context, periodNumber);
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+            .setContentIntent(PendingIntent.getActivity(context, 1,
+                    new Intent(context, com.example.timetable.MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
             .setSmallIcon(R.drawable.ic_timetable)
             .setContentTitle("上课提醒：" + courseName)
             .setContentText("地点：" + classroom + " | 第" + periodNumber + "节 " + timeInfo)
