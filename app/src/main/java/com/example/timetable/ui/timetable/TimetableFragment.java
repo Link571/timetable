@@ -16,6 +16,7 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.data.model.Course;
+import com.example.timetable.ui.settings.AddSemesterDialog;
 import com.example.timetable.databinding.FragmentTimetableBinding;
 import com.example.timetable.R;
 import com.example.timetable.ui.course.CourseEditDialogFragment;
@@ -68,6 +69,9 @@ public class TimetableFragment extends Fragment {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
             int statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
             v.setPadding(0, statusBarHeight, 0, 0);
+            float density = getResources().getDisplayMetrics().density;
+            int clearance = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + Math.round(84 * density);
+            binding.periodScroll.setPadding(0, 0, 0, clearance);
             return insets;
         });
         return binding.getRoot();
@@ -281,10 +285,7 @@ public class TimetableFragment extends Fragment {
     }
 
     private void createSemester() {
-        Bundle args = new Bundle();
-        args.putBoolean("createSemester", true);
-        androidx.navigation.fragment.NavHostFragment.findNavController(this)
-                .navigate(R.id.navigation_notifications, args);
+        AddSemesterDialog.show(this);
     }
 
     private void edit(Course course, int day, int period) {

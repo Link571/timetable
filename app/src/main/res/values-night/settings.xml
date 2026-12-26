@@ -1,0 +1,5 @@
+<resources>
+    <color name="settings_bg">@color/background_light</color>
+    <color name="settings_icon">@color/text_secondary</color>
+    <color name="settings_line">@color/outline_light</color>
+</resources>

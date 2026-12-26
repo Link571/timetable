@@ -1,0 +1,48 @@
+<com.google.android.material.card.MaterialCardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/PreferenceCard"
+    android:layout_marginBottom="14dp"
+    android:clickable="true" android:focusable="true"
+    app:cardCornerRadius="21dp" app:strokeColor="@color/blue_primary">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:minHeight="94dp"
+        android:paddingStart="18dp" android:paddingEnd="8dp"
+        android:paddingTop="14dp" android:paddingBottom="14dp">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1">
+            <TextView android:id="@+id/semester_name"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:textColor="@color/text_primary" android:textSize="17sp" android:textStyle="bold"
+                app:layout_constrainedWidth="true"
+                app:layout_constraintHorizontal_chainStyle="packed" app:layout_constraintHorizontal_bias="0"
+                app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/current_badge" />
+            <TextView android:id="@+id/current_badge"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="8dp" android:paddingStart="7dp" android:paddingEnd="7dp"
+                android:paddingTop="3dp" android:paddingBottom="3dp"
+                android:text="@string/current_semester_badge" android:textSize="12sp" android:textStyle="bold"
+                android:background="@drawable/bg_current_semester" android:textColor="@color/blue_primary"
+                app:layout_constraintTop_toTopOf="@id/semester_name"
+                app:layout_constraintBottom_toBottomOf="@id/semester_name"
+                app:layout_constraintStart_toEndOf="@id/semester_name" app:layout_constraintEnd_toEndOf="parent" />
+            <TextView android:id="@+id/semester_date"
+                android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:textSize="14sp" android:textColor="@color/text_secondary"
+                app:layout_constraintTop_toBottomOf="@id/semester_name"
+                app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <ImageButton android:id="@+id/btn_edit_semester"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:contentDescription="@string/edit_semester" android:src="@drawable/ic_semester_edit"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+        <ImageButton android:id="@+id/btn_delete_semester"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:contentDescription="@string/settings_delete" android:src="@drawable/ic_semester_trash"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

@@ -11,10 +11,11 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.graphics.drawable.GradientDrawable;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.RadioGroup;
+import com.example.timetable.MainActivity;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -23,6 +24,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.navigation.NavDestination;
+import androidx.navigation.fragment.NavHostFragment;
 
 import com.example.timetable.BuildConfig;
 import com.example.timetable.data.model.Semester;
@@ -34,11 +37,72 @@ import com.example.timetable.util.NotificationHelper;
 import com.example.timetable.util.PreferenceUtils;
 
 import java.util.Calendar;
+import com.example.timetable.databinding.ItemSemesterBinding;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 public class SettingsFragment extends Fragment {
 
     private FragmentSettingsBinding binding;
+    private int selectedMenu;
+    private int menuScroll;
+    private final androidx.activity.OnBackPressedCallback detailBack =
+            new androidx.activity.OnBackPressedCallback(false) {
+                @Override public void handleOnBackPressed() {
+                    showPage(0);
+                }
+            };
+
+    private void setupMenu(Bundle state) {
+        selectedMenu = state == null ? 0 : state.getInt("settings_page");
+        menuScroll = state == null ? 0 : state.getInt("settings_scroll");
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), detailBack);
+        binding.settingsBack.setOnClickListener(v -> showPage(0));
+        for (View entry : new View[]{binding.menuSemester, binding.menuWeek, binding.menuReminder,
+                binding.menuDisplay, binding.menuTheme, binding.menuAbout}) {
+            entry.setOnClickListener(v -> {
+                menuScroll = binding.getRoot().getScrollY();
+                showPage(v.getId());
+            });
+        }
+        showPage(selectedMenu);
+    }
+
+    private void showPage(int menuId) {
+        selectedMenu = menuId;
+        boolean detail = menuId != 0;
+        detailBack.setEnabled(detail);
+        binding.settingsMenu.setVisibility(detail ? View.GONE : View.VISIBLE);
+        binding.detailHeader.setVisibility(detail ? View.VISIBLE : View.GONE);
+        binding.btnAddSemester.setVisibility(menuId == R.id.menu_semester ? View.VISIBLE : View.GONE);
+        binding.panelSemester.setVisibility(menuId == R.id.menu_semester ? View.VISIBLE : View.GONE);
+        binding.panelWeek.setVisibility(menuId == R.id.menu_week ? View.VISIBLE : View.GONE);
+        binding.panelReminder.setVisibility(menuId == R.id.menu_reminder ? View.VISIBLE : View.GONE);
+        binding.panelDisplay.setVisibility(menuId == R.id.menu_display ? View.VISIBLE : View.GONE);
+        binding.panelTheme.setVisibility(menuId == R.id.menu_theme ? View.VISIBLE : View.GONE);
+        binding.panelAbout.setVisibility(menuId == R.id.menu_about ? View.VISIBLE : View.GONE);
+        if (detail) {
+            TextView entry = binding.settingsMenu.findViewById(menuId);
+            binding.detailTitle.setText(entry.getText());
+        }
+        android.widget.ScrollView root = binding.getRoot();
+        ViewCompat.setAccessibilityPaneTitle(root, detail ? binding.detailTitle.getText() : getString(R.string.title_settings));
+        root.post(() -> root.scrollTo(0, detail ? 0 : menuScroll));
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
+        super.onSaveInstanceState(state);
+        // Navigation also saves a tab when leaving it. Keep detail only for recreation in Settings.
+        NavDestination current = NavHostFragment.findNavController(this).getCurrentDestination();
+        if (current != null && current.getId() == R.id.navigation_notifications) {
+            state.putInt("settings_page", selectedMenu);
+        }
+        state.putInt("settings_scroll", selectedMenu == 0 && binding != null
+                ? binding.getRoot().getScrollY() : menuScroll);
+    }
+
     private final androidx.activity.result.ActivityResultLauncher<String> exportFile =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
                     uri -> { if (uri != null) transfer(1, uri); });
@@ -65,7 +129,6 @@ public class SettingsFragment extends Fragment {
         });
     }
     private SettingsViewModel viewModel;
-    private List<Semester> allSemesters;
 
     @Nullable
     @Override
@@ -76,6 +139,10 @@ public class SettingsFragment extends Fragment {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
             int statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
             v.setPadding(v.getPaddingLeft(), statusBarHeight, v.getPaddingRight(), v.getPaddingBottom());
+            float density = getResources().getDisplayMetrics().density;
+            int clearance = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + Math.round(84 * density);
+            View body = binding.settingsBody;
+            body.setPadding(body.getPaddingLeft(), body.getPaddingTop(), body.getPaddingRight(), clearance);
             return insets;
         });
         return binding.getRoot();
@@ -86,11 +153,8 @@ public class SettingsFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         viewModel = new ViewModelProvider(this).get(SettingsViewModel.class);
 
-        if (getArguments() != null && getArguments().getBoolean("createSemester")) {
-            getArguments().remove("createSemester");
-            showAddSemesterDialog();
-        }
-        binding.transfer.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
+        setupMenu(savedInstanceState);
+        binding.menuTransfer.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
                 .setTitle("学期数据 · 复制和导入会切换至新学期")
                 .setItems(new String[]{"复制当前学期", "导出当前学期及课程（JSON）", "从 JSON 新建学期"}, (dialog, choice) -> {
                     if (choice == 0) transfer(0, null);
@@ -103,49 +167,82 @@ public class SettingsFragment extends Fragment {
 
         // 动态设置版本号
         binding.tvAppVersion.setText(getString(R.string.app_version, BuildConfig.VERSION_NAME));
+        binding.githubRepo.setOnClickListener(v -> openLink(GitHubRelease.REPOSITORY));
+        binding.checkUpdates.setOnClickListener(v -> viewModel.checkUpdates());
+        viewModel.getUpdate().observe(getViewLifecycleOwner(), this::showUpdate);
 
-        binding.btnEditPeriodTimes.setOnClickListener(v -> {
+        binding.menuTime.setOnClickListener(v -> {
             new CourseTimeSettingsDialog().show(getParentFragmentManager(), "CourseTimeSettings");
         });
 
-        viewModel.getAllSemesters().observe(getViewLifecycleOwner(), semesters -> {
-            allSemesters = semesters;
-            String[] names = new String[semesters.size()];
-            int selectedIdx = 0;
-            for (int i = 0; i < semesters.size(); i++) {
-                names[i] = semesters.get(i).getName();
-                if (semesters.get(i).isActive()) selectedIdx = i;
-            }
-            ArrayAdapter<String> adapter = new ArrayAdapter<>(requireContext(),
-                android.R.layout.simple_spinner_dropdown_item, names);
-            binding.spinnerSemester.setAdapter(adapter);
-            if (semesters.size() > 0) binding.spinnerSemester.setSelection(selectedIdx);
-        });
+        viewModel.getAllSemesters().observe(getViewLifecycleOwner(), this::renderSemesters);
+        binding.btnAddSemester.setOnClickListener(v -> AddSemesterDialog.show(this));
 
         viewModel.getActiveSemester().observe(getViewLifecycleOwner(), semester -> {
+            binding.btnWeekMinus.setEnabled(semester != null);
+            binding.btnWeekPlus.setEnabled(semester != null);
             if (semester != null) {
                 setupWeekStepper(semester);
+            } else {
+                binding.tvAutoWeek.setText(R.string.settings_no_term);
+                binding.tvWeekDisplay.setText("—");
             }
         });
 
-        binding.spinnerSemester.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(android.widget.AdapterView<?> parent, View v, int position, long id) {
-                if (allSemesters != null && position < allSemesters.size()) {
-                    Semester selected = allSemesters.get(position);
-                    if (!selected.isActive()) {
-                        viewModel.activateSemester(selected.getId());
-                    }
-                }
-            }
+    }
 
-            @Override
-            public void onNothingSelected(android.widget.AdapterView<?> parent) {}
-        });
+    private void renderSemesters(List<Semester> semesters) {
+        binding.semesterEmpty.setVisibility(semesters.isEmpty() ? View.VISIBLE : View.GONE);
+        binding.semesterList.removeAllViews();
+        SimpleDateFormat dates = new SimpleDateFormat("yyyy年M月d日", Locale.CHINA);
+        for (Semester semester : semesters) {
+            ItemSemesterBinding item = ItemSemesterBinding.inflate(getLayoutInflater(), binding.semesterList, false);
+            String name = semester.getName();
+            boolean current = semester.isActive();
+            item.semesterName.setText(name);
+            item.semesterDate.setText(dates.format(new Date(semester.getStartDate())));
+            item.currentBadge.setVisibility(current ? View.VISIBLE : View.GONE);
+            item.getRoot().setStrokeWidth(current ? Math.round(getResources().getDisplayMetrics().density * 1.5f) : 0);
+            item.getRoot().setSelected(current);
+            item.getRoot().setOnClickListener(v -> {
+                if (!current) viewModel.activateSemester(semester.getId());
+            });
+            item.btnEditSemester.setContentDescription(getString(R.string.edit_named_semester, name));
+            item.btnEditSemester.setOnClickListener(v -> showEditSemesterDialog(semester));
+            item.btnDeleteSemester.setContentDescription(getString(R.string.delete_named_semester, name));
+            item.btnDeleteSemester.setOnClickListener(v -> showDeleteSemesterDialog(semester));
+            binding.semesterList.addView(item.getRoot());
+        }
+    }
 
-        binding.btnAddSemester.setOnClickListener(v -> showAddSemesterDialog());
-        binding.btnEditSemester.setOnClickListener(v -> showEditSemesterDialog());
-        binding.btnDeleteSemester.setOnClickListener(v -> showDeleteSemesterDialog());
+    private void openLink(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (android.content.ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(requireContext(), R.string.no_browser, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showUpdate(GitHubRelease release) {
+        boolean checking = release.status == GitHubRelease.Status.CHECKING;
+        binding.checkUpdates.setEnabled(!checking);
+        binding.checkUpdates.setText(checking ? R.string.checking_updates : R.string.check_updates);
+        binding.updateStatus.setVisibility(checking ? View.GONE : View.VISIBLE);
+        binding.viewRelease.setVisibility(checking || release.status == GitHubRelease.Status.CURRENT
+                ? View.GONE : View.VISIBLE);
+        binding.viewRelease.setOnClickListener(v -> openLink(release.status == GitHubRelease.Status.NEWER
+                ? GitHubRelease.RELEASES + "/tag/" + release.tag : GitHubRelease.RELEASES));
+        switch (release.status) {
+            case NEWER:
+                binding.updateStatus.setText(getString(R.string.update_available, release.tag));
+                break;
+            case CURRENT: binding.updateStatus.setText(R.string.latest_installed); break;
+            case MISSING: binding.updateStatus.setText(R.string.release_missing); break;
+            case LIMIT: binding.updateStatus.setText(R.string.release_limit); break;
+            case UNKNOWN_TAG: binding.updateStatus.setText(R.string.release_unknown); break;
+            case FAILED: binding.updateStatus.setText(R.string.release_failed); break;
+            case CHECKING: break;
+        }
     }
 
     private void setupWeekStepper(Semester semester) {
@@ -243,50 +340,67 @@ public class SettingsFragment extends Fragment {
         startActivity(intent);
     }
 
+    private void bindOptions(RadioGroup group, String key) {
+        int option = PreferenceUtils.appearance(requireContext(), key);
+        group.check(group.getChildAt(option).getId());
+        group.setOnCheckedChangeListener((buttons, id) -> {
+            int index = buttons.indexOfChild(buttons.findViewById(id));
+            if (index < 0 || index == PreferenceUtils.appearance(requireContext(), key)) return;
+            PreferenceUtils.setAppearance(requireContext(), key, index);
+            ((MainActivity) requireActivity()).applyAppearance();
+        });
+    }
+
     private void setupThemeColorPicker() {
-        int currentColor = PreferenceUtils.getThemeColor(requireContext());
+        bindOptions(binding.themeMode, PreferenceUtils.MODE);
+        bindOptions(binding.themeBar, PreferenceUtils.BAR);
+        bindOptions(binding.themeGlass, PreferenceUtils.GLASS);
+        int selected = PreferenceUtils.getThemeColor(requireContext());
         float density = getResources().getDisplayMetrics().density;
-        int dotSize = (int) (32 * density);
-        int margin = (int) (6 * density);
-
-        for (int color : ColorUtils.PREDEFINED_COLORS) {
-            // 创建圆形色块（带描边作为选中指示）
-            android.graphics.drawable.GradientDrawable drawable = new android.graphics.drawable.GradientDrawable();
-            drawable.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            drawable.setColor(color);
-
-            if (color == currentColor) {
-                // 选中态：白色粗边框 + 轻微放大
-                drawable.setStroke((int) (3 * density), 0xFFFFFFFF);
-                drawable.setAlpha(255);
-            } else {
-                // 未选中：浅灰细边框
-                drawable.setStroke((int) (1 * density), 0xDDDDDDDD);
+        String[] names = getResources().getStringArray(R.array.theme_colors);
+        LinearLayout row = null;
+        int columns = 6;
+        for (int i = 0; i <= ColorUtils.PREDEFINED_COLORS.length; i++) {
+            if (i % columns == 0) {
+                row = new LinearLayout(requireContext());
+                row.setWeightSum(columns);
+                binding.themeColorPicker.addView(row, LinearLayout.LayoutParams.MATCH_PARENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT);
             }
-
-            View dot = new View(requireContext());
-            ViewGroup.MarginLayoutParams params = new ViewGroup.MarginLayoutParams(dotSize, dotSize);
-            params.setMargins(margin, margin, margin, margin);
-            dot.setLayoutParams(params);
-            dot.setBackground(drawable);
-            dot.setElevation(2 * density);
-
-            dot.setOnClickListener(v -> {
+            int color = i == 0 ? 0xFF1565C0 : ColorUtils.PREDEFINED_COLORS[i - 1];
+            TextView swatch = new TextView(requireContext());
+            swatch.setContentDescription(names[i]);
+            swatch.setGravity(android.view.Gravity.CENTER);
+            swatch.setTextSize(19);
+            swatch.setTextColor(androidx.core.graphics.ColorUtils.calculateLuminance(color) > .4
+                    ? android.graphics.Color.BLACK : android.graphics.Color.WHITE);
+            GradientDrawable circle = new GradientDrawable();
+            circle.setShape(GradientDrawable.OVAL);
+            circle.setColor(color);
+            swatch.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+                int width = r - l, height = b - t;
+                if (width == oldR - oldL && height == oldB - oldT) return;
+                int size = Math.min(Math.round(34 * density), Math.min(width, height) - Math.round(6 * density));
+                int x = (width - size) / 2, y = (height - size) / 2;
+                view.setBackground(new android.graphics.drawable.InsetDrawable(circle, x, y, x, y));
+                view.setPadding(0, 0, 0, 0);
+            });
+            swatch.setFocusable(true);
+            swatch.setSelected(color == selected);
+            swatch.setText(color == selected ? "✓" : "");
+            swatch.setOnClickListener(v -> {
                 PreferenceUtils.setThemeColor(requireContext(), color);
-                Toast.makeText(requireContext(), R.string.theme_color_saved, Toast.LENGTH_SHORT).show();
-                // 刷新所有色块样式
-                for (int i = 0; i < binding.themeColorPicker.getChildCount(); i++) {
-                    View child = binding.themeColorPicker.getChildAt(i);
-                    android.graphics.drawable.GradientDrawable gd = (android.graphics.drawable.GradientDrawable) child.getBackground();
-                    int childColor = ColorUtils.PREDEFINED_COLORS[i];
-                    if (childColor == color) {
-                        gd.setStroke((int) (3 * density), 0xFFFFFFFF);
-                    } else {
-                        gd.setStroke((int) (1 * density), 0xDDDDDDDD);
+                for (int r = 0; r < binding.themeColorPicker.getChildCount(); r++) {
+                    LinearLayout line = (LinearLayout) binding.themeColorPicker.getChildAt(r);
+                    for (int c = 0; c < line.getChildCount(); c++) {
+                        TextView item = (TextView) line.getChildAt(c);
+                        item.setSelected(item == v);
+                        item.setText(item == v ? "✓" : "");
                     }
                 }
+                ((MainActivity) requireActivity()).applyAppearance();
             });
-            binding.themeColorPicker.addView(dot);
+            row.addView(swatch, new LinearLayout.LayoutParams(0, Math.round(48 * density), 1));
         }
     }
 
@@ -300,17 +414,10 @@ public class SettingsFragment extends Fragment {
         });
     }
 
-    private void showDeleteSemesterDialog() {
-        if (allSemesters == null || allSemesters.isEmpty()) {
-            Toast.makeText(requireContext(), R.string.no_semester_to_delete, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        int pos = binding.spinnerSemester.getSelectedItemPosition();
-        if (pos < 0 || pos >= allSemesters.size()) return;
-        Semester selected = allSemesters.get(pos);
+    private void showDeleteSemesterDialog(Semester selected) {
         new AlertDialog.Builder(requireContext())
-            .setTitle(R.string.delete_semester)
-            .setMessage(getString(R.string.confirm_delete_semester))
+            .setTitle(R.string.settings_delete)
+            .setMessage(getString(R.string.confirm_delete_semester, selected.getName()))
             .setPositiveButton(R.string.confirm_delete, (dialog, which) -> {
                 viewModel.deleteSemester(selected.getId());
                 Toast.makeText(requireContext(), getString(R.string.semester_deleted, selected.getName()), Toast.LENGTH_SHORT).show();
@@ -319,101 +426,10 @@ public class SettingsFragment extends Fragment {
             .show();
     }
 
-    private void showAddSemesterDialog() {
-        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
-        builder.setTitle(R.string.add_semester);
-
-        LinearLayout container = new LinearLayout(requireContext());
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(32, 16, 32, 0);
-
-        final EditText inputName = new EditText(requireContext());
-        inputName.setHint(R.string.semester_name_hint);
-        container.addView(inputName);
-
-        final EditText inputWeeks = new EditText(requireContext());
-        inputWeeks.setHint(R.string.total_weeks_hint);
-        inputWeeks.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        container.addView(inputWeeks);
-
-        builder.setView(container);
-
-        // Use a mutable container for the selected date
-        final long[] selectedDate = {0};
-
-        builder.setNeutralButton(R.string.select_start_date, (dialog, which) -> {
-            // Don't dismiss; we show another dialog
-        });
-
-        builder.setPositiveButton(R.string.save, null);
-        builder.setNegativeButton(R.string.cancel, null);
-
-        AlertDialog dialog = builder.create();
-        dialog.show();
-
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
-            String name = inputName.getText().toString().trim();
-            if (name.isEmpty()) {
-                Toast.makeText(requireContext(), R.string.semester_name_required, Toast.LENGTH_SHORT).show();
-                return;
-            }
-            int weeks;
-            String value = inputWeeks.getText().toString().trim();
-            try { weeks = value.isEmpty() ? 16 : Integer.parseInt(value); }
-            catch (NumberFormatException invalid) { weeks = 0; }
-            if (weeks < 1 || weeks > 52) {
-                inputWeeks.setError("请输入 1 至 52 周");
-                return;
-            }
-
-            // 如果未选择日期，默认使用最近的周一作为起始日
-            if (selectedDate[0] == 0) {
-                selectedDate[0] = DateUtils.getNearestMonday(System.currentTimeMillis());
-            }
-
-            Semester semester = new Semester();
-            semester.setName(name);
-            semester.setStartDate(selectedDate[0]);
-            semester.setTotalWeeks(weeks);
-            // 使用 DateUtils 根据日期自动计算当前周次
-            semester.setCurrentWeek(DateUtils.calculateCurrentWeek(selectedDate[0], weeks));
-
-            viewModel.addSemester(semester);
-            Toast.makeText(requireContext(), getString(R.string.semester_added, name), Toast.LENGTH_SHORT).show();
-            dialog.dismiss();
-        });
-
-        // 日期选择器：选中后自动对齐到最近的周一
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-            Calendar cal = Calendar.getInstance();
-            DatePickerDialog datePicker = new DatePickerDialog(requireContext(),
-                (view, year, month, dayOfMonth) -> {
-                    Calendar c = Calendar.getInstance();
-                    c.set(year, month, dayOfMonth, 0, 0, 0);
-                    c.set(Calendar.MILLISECOND, 0);
-                    // 使用 DateUtils 对齐到最近的周一
-                    selectedDate[0] = DateUtils.getNearestMonday(c.getTimeInMillis());
-                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
-                        .setText(getString(R.string.start_date_prefix, DateUtils.formatMondayDate(selectedDate[0])));
-                },
-                cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH));
-            datePicker.show();
-        });
-    }
-
     /**
      * 编辑学期对话框：修改已有学期的名称、起始日期、总周数
      */
-    private void showEditSemesterDialog() {
-        if (allSemesters == null || allSemesters.isEmpty()) {
-            Toast.makeText(requireContext(), R.string.no_semester_to_edit, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        int pos = binding.spinnerSemester.getSelectedItemPosition();
-        if (pos < 0 || pos >= allSemesters.size()) return;
-
-        Semester selected = allSemesters.get(pos);
-
+    private void showEditSemesterDialog(Semester selected) {
         AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
         builder.setTitle(R.string.edit_semester);
 

@@ -3,68 +3,110 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_app"
+    android:background="@color/settings_bg"
     android:fillViewport="true"
     android:overScrollMode="never">
 
-    <LinearLayout
-        android:layout_width="match_parent"
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:id="@+id/settings_body"
+        android:layout_width="0dp"
+        app:layout_constraintWidth_max="680dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:paddingTop="18dp"
-        android:paddingBottom="92dp">
+        android:paddingBottom="8dp">
 
-        <TextView style="@style/SettingsSectionTitle" android:text="@string/semester_management" />
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
-            <LinearLayout style="@style/SettingsCardContent">
-                <Spinner
-                    android:id="@+id/spinner_semester"
-                    android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:background="@drawable/bg_period_label"
-                    android:paddingHorizontal="12dp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_add_semester"
-                        style="@style/Widget.MaterialComponents.Button.TextButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/add_semester"
-                        android:textAllCaps="false" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_edit_semester"
-                        style="@style/Widget.MaterialComponents.Button.TextButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginHorizontal="4dp"
-                        android:layout_weight="1"
-                        android:text="@string/edit_semester"
-                        android:textAllCaps="false" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_delete_semester"
-                        style="@style/Widget.MaterialComponents.Button.TextButton"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:text="@string/confirm_delete"
-                        android:textAllCaps="false"
-                        android:textColor="@color/error_red" />
+        <LinearLayout android:id="@+id/settings_menu"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="@string/title_settings" android:textColor="@color/text_primary"
+                android:textStyle="bold" android:textSize="25sp" android:layout_marginStart="4dp"
+                android:layout_marginBottom="20dp" />
+            <TextView style="@style/PreferenceGroupTitle" android:text="@string/settings_schedule" />
+            <com.google.android.material.card.MaterialCardView style="@style/PreferenceCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/menu_semester" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_semester" android:text="@string/semester_management" />
+                    <View style="@style/PreferenceDivider" />
+                    <TextView android:id="@+id/menu_week" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_week" android:text="@string/current_week_title" />
+                    <View style="@style/PreferenceDivider" />
+                    <TextView android:id="@+id/menu_time" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_time" android:text="@string/course_time_title" />
                 </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
+            </com.google.android.material.card.MaterialCardView>
+            <TextView style="@style/PreferenceGroupTitle" android:text="@string/settings_preferences" />
+            <com.google.android.material.card.MaterialCardView style="@style/PreferenceCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/menu_reminder" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_reminder" android:text="@string/reminder_title" />
+                    <View style="@style/PreferenceDivider" />
+                    <TextView android:id="@+id/menu_display" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_display" android:text="@string/week_mode_title" />
+                    <View style="@style/PreferenceDivider" />
+                    <TextView android:id="@+id/menu_theme" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_theme" android:text="@string/theme_title" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+            <TextView style="@style/PreferenceGroupTitle" android:text="@string/settings_other" />
+            <com.google.android.material.card.MaterialCardView style="@style/PreferenceCard">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <TextView android:id="@+id/menu_transfer" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_transfer" android:text="@string/settings_data" />
+                    <View style="@style/PreferenceDivider" />
+                    <TextView android:id="@+id/menu_about" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_about" android:text="@string/about_title" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
 
-        <TextView style="@style/SettingsSectionTitle" android:text="@string/current_week_title" />
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+        <LinearLayout android:id="@+id/detail_header" style="@style/SettingsRow"
+            android:visibility="gone" android:layout_marginBottom="14dp">
+            <ImageButton android:id="@+id/settings_back" android:layout_width="48dp"
+                android:layout_height="48dp" android:src="@drawable/ic_pref_back"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/settings_back" />
+            <TextView android:id="@+id/detail_title" android:layout_width="0dp"
+                android:layout_weight="1" android:layout_height="wrap_content"
+                android:textSize="22sp" android:textStyle="bold" android:textColor="@color/text_primary" />
+            <ImageButton
+                android:id="@+id/btn_add_semester"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_add"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/add_semester"
+                android:visibility="gone"
+                app:tint="@color/blue_primary" />
+        </LinearLayout>
+
+        <LinearLayout android:id="@+id/panel_semester"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone">
+            <TextView android:id="@+id/semester_empty"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="48dp" android:gravity="center"
+                android:text="@string/semester_empty" android:textSize="16sp"
+                android:textColor="@color/text_secondary" android:visibility="gone" />
+            <LinearLayout android:id="@+id/semester_list"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </LinearLayout>
+
+        <com.google.android.material.card.MaterialCardView android:id="@+id/panel_week"
+            android:visibility="gone" style="@style/PreferenceCard">
             <LinearLayout style="@style/SettingsCardContent">
                 <TextView
                     android:id="@+id/tv_auto_week"
@@ -124,8 +166,8 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <TextView style="@style/SettingsSectionTitle" android:text="@string/reminder_title" />
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+        <com.google.android.material.card.MaterialCardView android:id="@+id/panel_reminder"
+            android:visibility="gone" style="@style/PreferenceCard">
             <LinearLayout style="@style/SettingsCardContent">
                 <LinearLayout style="@style/SettingsRow">
                     <TextView style="@style/SettingsRowLabel" android:text="@string/reminder_enable" />
@@ -175,8 +217,8 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <TextView style="@style/SettingsSectionTitle" android:text="@string/week_mode_title" />
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+        <com.google.android.material.card.MaterialCardView android:id="@+id/panel_display"
+            android:visibility="gone" style="@style/PreferenceCard">
             <LinearLayout style="@style/SettingsCardContent">
                 <LinearLayout style="@style/SettingsRow">
                     <TextView style="@style/SettingsRowLabel" android:text="@string/week_mode_weekend" />
@@ -195,51 +237,45 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <TextView style="@style/SettingsSectionTitle" android:text="@string/course_time_title" />
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+
+
+        <com.google.android.material.card.MaterialCardView android:id="@+id/panel_theme"
+            android:visibility="gone" style="@style/PreferenceCard">
             <LinearLayout style="@style/SettingsCardContent">
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/course_time_desc"
-                    android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
-                    android:textColor="@color/text_secondary" />
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btn_edit_period_times"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/course_time_button"
-                    android:textAllCaps="false" />
+                <TextView style="@style/ThemeLabel" android:text="@string/theme_mode" />
+                <RadioGroup android:id="@+id/theme_mode" style="@style/ThemeOptions">
+                    <RadioButton android:id="@+id/mode_option_0" style="@style/ThemeOption"
+                        android:text="@string/theme_mode_0" />
+                    <RadioButton android:id="@+id/mode_option_1" style="@style/ThemeOption"
+                        android:text="@string/theme_mode_1" />
+                    <RadioButton android:id="@+id/mode_option_2" style="@style/ThemeOption"
+                        android:text="@string/theme_mode_2" />
+                </RadioGroup>
+                <TextView style="@style/ThemeLabel" android:text="@string/theme_accent" />
+                <LinearLayout android:id="@+id/theme_color_picker" android:orientation="vertical"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" />
+                <TextView style="@style/ThemeLabel" android:text="@string/theme_bar" />
+                <RadioGroup android:id="@+id/theme_bar" style="@style/ThemeOptions">
+                    <RadioButton android:id="@+id/bar_option_0" style="@style/ThemeOption"
+                        android:text="@string/theme_bar_0" />
+                    <RadioButton android:id="@+id/bar_option_1" style="@style/ThemeOption"
+                        android:text="@string/theme_bar_1" />
+                </RadioGroup>
+                <TextView style="@style/ThemeLabel" android:text="@string/theme_glass" />
+                <RadioGroup android:id="@+id/theme_glass" style="@style/ThemeOptions">
+                    <RadioButton android:id="@+id/glass_option_0" style="@style/ThemeOption"
+                        android:text="@string/theme_glass_0" />
+                    <RadioButton android:id="@+id/glass_option_1" style="@style/ThemeOption"
+                        android:text="@string/theme_glass_1" />
+                    <RadioButton android:id="@+id/glass_option_2" style="@style/ThemeOption"
+                        android:text="@string/theme_glass_2" />
+                </RadioGroup>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <TextView style="@style/SettingsSectionTitle" android:text="@string/theme_color_title" />
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+        <com.google.android.material.card.MaterialCardView android:id="@+id/panel_about"
+            android:visibility="gone" style="@style/PreferenceCard">
             <LinearLayout style="@style/SettingsCardContent">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:text="@string/theme_color_desc"
-                    android:textAppearance="@style/TextAppearance.MaterialComponents.Body2"
-                    android:textColor="@color/text_secondary" />
-                <LinearLayout
-                    android:id="@+id/theme_color_picker"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <TextView style="@style/SettingsSectionTitle" android:text="@string/about_title" />
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
-            <LinearLayout style="@style/SettingsCardContent">
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/transfer" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:text="@string/transfer" />
                 <TextView
                     android:id="@+id/tv_app_version"
                     android:layout_width="wrap_content"
@@ -253,7 +289,25 @@
                     android:text="@string/about_desc"
                     android:textAppearance="@style/TextAppearance.MaterialComponents.Caption"
                     android:textColor="@color/text_secondary" />
+                <View style="@style/PreferenceDivider" android:layout_marginStart="0dp"
+                    android:layout_marginEnd="0dp" android:layout_marginTop="16dp" />
+                <TextView android:id="@+id/github_repo" style="@style/PreferenceEntry"
+                    android:paddingStart="0dp" android:paddingEnd="0dp"
+                    android:text="@string/github_repo" />
+                <View style="@style/PreferenceDivider" android:layout_marginStart="0dp"
+                    android:layout_marginEnd="0dp" />
+                <TextView android:id="@+id/check_updates" style="@style/PreferenceEntry"
+                    android:paddingStart="0dp" android:paddingEnd="0dp"
+                    android:text="@string/check_updates" />
+                <TextView android:id="@+id/update_status" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"
+                    android:textColor="@color/text_secondary" android:visibility="gone" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/view_release" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                    android:text="@string/release_notes" android:visibility="gone" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 </ScrollView>

@@ -96,6 +96,18 @@ public class PreferenceUtils {
 
     // --- 主题颜色 ---
 
+    public static final String MODE = "appearance_mode";
+    public static final String BAR = "appearance_bar";
+    public static final String GLASS = "appearance_glass";
+
+    public static int appearance(Context context, String key) {
+        return getPrefs(context).getInt(key, MODE.equals(key) ? 0 : 1);
+    }
+
+    public static void setAppearance(Context context, String key, int option) {
+        getPrefs(context).edit().putInt(key, option).apply();
+    }
+
     public static int getThemeColor(Context context) {
         return getPrefs(context).getInt(KEY_THEME_COLOR, 0xFF1565C0);
     }
@@ -126,12 +138,62 @@ public class PreferenceUtils {
         }
     }
 
-    public static void saveSchedule(Context context, int[] counts, String[] times) {
+    public static int[] getPeriodCounts(Context context) {
+        return new int[]{getMorningCount(context), getAfternoonCount(context), getEveningCount(context)};
+    }
+
+    // Keep the active values under the original keys for the grid, widget and alarms.
+    // Snapshot each semester separately; legacy semesters inherit the old shared timetable.
+    private static final String ACTIVE_ID = "schedule_semester";
+    private static final String PROFILE = "schedule_profile_";
+
+    private static void putSchedule(SharedPreferences.Editor editor, int[] counts, String[] times) {
         JSONArray arr = new JSONArray();
         for (String t : times) arr.put(t);
-        getPrefs(context).edit().putInt(KEY_MORNING_COUNT, counts[0])
-                .putInt(KEY_AFTERNOON_COUNT, counts[1]).putInt(KEY_EVENING_COUNT, counts[2])
-                .putString(KEY_PERIOD_TIMES, arr.toString()).apply();
+        editor.putInt(KEY_MORNING_COUNT, counts[0]).putInt(KEY_AFTERNOON_COUNT, counts[1])
+                .putInt(KEY_EVENING_COUNT, counts[2]).putString(KEY_PERIOD_TIMES, arr.toString());
+    }
+
+    private static String snapshot(int[] counts, String[] times) {
+        JSONArray values = new JSONArray();
+        for (int n : counts) values.put(n);
+        for (String time : times) values.put(time);
+        return values.toString();
+    }
+
+    public static synchronized void selectSchedule(Context context, int id, int[] counts, String[] times) {
+        SharedPreferences prefs = getPrefs(context);
+        int previous = prefs.getInt(ACTIVE_ID, 0);
+        if (previous == id && times == null) return;
+        SharedPreferences.Editor editor = prefs.edit();
+        String current = snapshot(getPeriodCounts(context), getPeriodTimes(context));
+        editor.putString(PROFILE + previous, current);
+        if (times == null) {
+            String saved = prefs.getString(PROFILE + id, prefs.getString(PROFILE + 0, current));
+            try {
+                JSONArray values = new JSONArray(saved);
+                counts = new int[]{values.getInt(0), values.getInt(1), values.getInt(2)};
+                if (values.length() != 3 + counts[0] + counts[1] + counts[2]) throw new JSONException("period count");
+                times = new String[values.length() - 3];
+                for (int i = 0; i < times.length; i++) times[i] = values.getString(i + 3);
+            } catch (JSONException invalid) {
+                counts = new int[]{5, 5, 2};
+                times = DEFAULT_PERIOD_TIMES.clone();
+            }
+        }
+        putSchedule(editor, counts, times);
+        editor.putInt(ACTIVE_ID, id).putString(PROFILE + id, snapshot(counts, times)).apply();
+    }
+
+    public static void forgetSchedule(Context context, int id) {
+        getPrefs(context).edit().remove(PROFILE + id).apply();
+    }
+
+    public static synchronized void saveSchedule(Context context, int[] counts, String[] times) {
+        SharedPreferences prefs = getPrefs(context);
+        SharedPreferences.Editor editor = prefs.edit();
+        putSchedule(editor, counts, times);
+        editor.putString(PROFILE + prefs.getInt(ACTIVE_ID, 0), snapshot(counts, times)).apply();
         com.example.timetable.repository.TimetableRepository.getInstance(context).refreshSchedule();
     }
 

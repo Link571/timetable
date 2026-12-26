@@ -1,0 +1,64 @@
+<resources>
+    <string name="theme_title">主题</string>
+    <string name="theme_mode">主题模式</string>
+    <string name="theme_mode_0">自动</string>
+    <string name="theme_mode_1">深色</string>
+    <string name="theme_mode_2">浅色</string>
+    <string name="theme_accent">主题色彩</string>
+    <string name="theme_bar">底栏</string>
+    <string name="theme_bar_0">固定</string>
+    <string name="theme_bar_1">悬浮</string>
+    <string name="theme_glass">液态玻璃</string>
+    <string name="theme_glass_0">无</string>
+    <string name="theme_glass_1">标准</string>
+    <string name="theme_glass_2">极致</string>
+    <string-array name="theme_colors">
+        <item>经典蓝</item>
+        <item>珊瑚红</item>
+        <item>天蓝</item>
+        <item>绿</item>
+        <item>橙</item>
+        <item>紫</item>
+        <item>亮青</item>
+        <item>玫红</item>
+        <item>靛蓝</item>
+        <item>棕</item>
+        <item>青绿</item>
+        <item>深紫</item>
+        <item>橘红</item>
+        <item>湖蓝</item>
+        <item>草绿</item>
+        <item>柠黄</item>
+        <item>琥珀</item>
+    </string-array>
+    <style name="ThemeLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:layout_marginTop">8dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+    </style>
+    <style name="ThemeOptions">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginBottom">12dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:padding">4dp</item>
+        <item name="android:background">@drawable/theme_track</item>
+    </style>
+    <style name="ThemeOption">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">44dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:button">@null</item>
+        <item name="buttonCompat">@null</item>
+        <item name="android:background">@drawable/theme_choice</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:saveEnabled">false</item>
+    </style>
+</resources>

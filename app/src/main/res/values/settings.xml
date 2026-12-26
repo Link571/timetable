@@ -1,0 +1,58 @@
+<resources>
+    <string name="github_repo">GitHub 仓库</string>
+    <string name="check_updates">检查更新</string>
+    <string name="checking_updates">正在检查更新…</string>
+    <string name="latest_installed">已是最新版本</string>
+    <string name="update_available">发现新版本 %1$s</string>
+    <string name="release_notes">查看发布页</string>
+    <string name="release_missing">未找到公开的正式版本</string>
+    <string name="release_limit">GitHub 暂时限制了访问，请稍后重试</string>
+    <string name="release_failed">无法连接 GitHub，请检查网络后重试</string>
+    <string name="release_unknown">无法识别版本号，请在发布页核对</string>
+    <string name="no_browser">没有可打开此链接的应用</string>
+    <color name="settings_bg">#F1F1F5</color>
+    <color name="settings_icon">#474751</color>
+    <color name="settings_line">#E3E3E8</color>
+    <string name="settings_schedule">课表</string>
+    <string name="settings_preferences">偏好设置</string>
+    <string name="settings_other">其他</string>
+    <string name="settings_data">复制与导入导出</string>
+    <string name="settings_back">返回设置</string>
+    <string name="settings_no_term">请先在学期管理中添加学期</string>
+    <string name="settings_delete">删除学期</string>
+    <style name="PreferenceGroupTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">16dp</item>
+        <item name="android:layout_marginBottom">8dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/settings_icon</item>
+    </style>
+    <style name="PreferenceEntry">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">55dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:drawablePadding">17dp</item>
+        <item name="android:drawableEnd">@drawable/ic_pref_next</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="PreferenceDivider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1px</item>
+        <item name="android:layout_marginStart">56dp</item>
+        <item name="android:layout_marginEnd">16dp</item>
+        <item name="android:background">@color/settings_line</item>
+    </style>
+    <style name="PreferenceCard" parent="SettingsCard">
+        <item name="cardCornerRadius">24dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="android:layout_marginBottom">24dp</item>
+    </style>
+</resources>

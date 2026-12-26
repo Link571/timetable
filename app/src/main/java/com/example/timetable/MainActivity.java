@@ -3,6 +3,10 @@ package com.example.timetable;
 import android.os.Bundle;
 import android.view.View;
 import android.view.ViewGroup;
+import androidx.appcompat.app.AppCompatDelegate;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import com.example.timetable.util.PreferenceUtils;
 
 
 import com.example.timetable.databinding.ActivityMainBinding;
@@ -18,6 +22,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        getDelegate().setLocalNightMode(nightMode());
         setTheme(R.style.Theme_Timetable);
         super.onCreate(savedInstanceState);
 
@@ -32,6 +37,28 @@ public class MainActivity extends AppCompatActivity {
 
         NavController navController = Navigation.findNavController(this, R.id.nav_host_fragment_activity_main);
         NavigationUI.setupWithNavController(binding.navView, navController);
+        ViewCompat.setOnApplyWindowInsetsListener(binding.barHost, (v, insets) -> {
+            androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            v.setPadding(bars.left, 0, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        applyAppearance();
+    }
+
+    private int nightMode() {
+        switch (PreferenceUtils.appearance(this, PreferenceUtils.MODE)) {
+            case 1: return AppCompatDelegate.MODE_NIGHT_YES;
+            case 2: return AppCompatDelegate.MODE_NIGHT_NO;
+            default: return AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM;
+        }
+    }
+
+    public void applyAppearance() {
+        boolean floating = PreferenceUtils.appearance(this, PreferenceUtils.BAR) == 1;
+        int glass = PreferenceUtils.appearance(this, PreferenceUtils.GLASS);
+        binding.glassContent.setGlass(binding.navView, floating, glass);
+        binding.navView.configure(floating, glass, PreferenceUtils.getThemeColor(this));
+        getDelegate().setLocalNightMode(nightMode());
     }
 
     private void showCampusIntro() {

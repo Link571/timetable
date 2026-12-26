@@ -17,6 +17,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.data.model.Course;
+import com.example.timetable.ui.settings.AddSemesterDialog;
 import com.example.timetable.databinding.FragmentCourseManagementBinding;
 
 public class CourseManagementFragment extends Fragment {
@@ -50,6 +51,14 @@ public class CourseManagementFragment extends Fragment {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
             int statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
             v.setPadding(v.getPaddingLeft(), statusBarHeight, v.getPaddingRight(), v.getPaddingBottom());
+            float density = getResources().getDisplayMetrics().density;
+            int clearance = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + Math.round(84 * density);
+            View list = binding.rvCourseList;
+            list.setPadding(list.getPaddingLeft(), 0, list.getPaddingRight(), clearance + Math.round(88 * density));
+            android.view.ViewGroup.MarginLayoutParams fab = (android.view.ViewGroup.MarginLayoutParams)
+                    binding.fabAddCourse.getLayoutParams();
+            fab.bottomMargin = clearance + Math.round(12 * density);
+            binding.fabAddCourse.setLayoutParams(fab);
             return insets;
         });
         return binding.getRoot();
@@ -87,10 +96,7 @@ public class CourseManagementFragment extends Fragment {
 
         binding.fabAddCourse.setOnClickListener(v -> {
             if (!hasSemester) {
-                Bundle args = new Bundle();
-                args.putBoolean("createSemester", true);
-                androidx.navigation.fragment.NavHostFragment.findNavController(this)
-                        .navigate(com.example.timetable.R.id.navigation_notifications, args);
+                AddSemesterDialog.show(this);
                 return;
             }
             CourseEditDialogFragment dialog = CourseEditDialogFragment.newInstance(null, 0, 0);

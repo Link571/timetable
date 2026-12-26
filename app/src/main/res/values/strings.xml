@@ -13,7 +13,11 @@
     <string name="week_mode_title">课表显示模式</string>
     <string name="week_mode_weekend">显示周末课程（周一至周日）</string>
     <string name="week_mode_hint">关闭后课表仅显示周一至周五</string>
-    <string name="confirm_delete_semester">确认删除该学期及其所有课程？\n此操作不可撤销。</string>
+    <string name="confirm_delete_semester">确定删除「%1$s」及其所有课程吗？\n此操作不可撤销。</string>
+    <string name="edit_named_semester">编辑学期「%1$s」</string>
+    <string name="delete_named_semester">删除学期「%1$s」</string>
+    <string name="current_semester_badge">当前</string>
+    <string name="semester_empty">暂无学期，点击右上角的“＋”添加新学期</string>
     <string name="week_display">第%d周</string>
     <string name="minutes_display">%d 分钟</string>
     <string name="course_conflict_title">课程时间冲突</string>
@@ -98,4 +102,17 @@
     <string name="no_results">没有符合条件的课程</string>
     <string name="transfer">复制学期与导入导出</string>
     <string name="one_time">调课 / 停课</string>
+    <string name="semester_periods">设置每节课时间（共 %1$d 节）</string>
+    <string name="period_hint">默认每节课 %1$d 分钟，课间 %2$d 分钟。点击时间可修改。自动更正只调整当前时段，保留其他时段的开课时间。</string>
+    <string name="period_start">第 %1$d 节开始时间</string>
+    <string name="period_end">第 %1$d 节结束时间</string>
+    <string name="invalid_period">请检查第 %1$d 节的起止时间</string>
+    <string name="invalid_end">结束时间要晚于开始时间</string>
+    <string name="overlaps_previous">开始时间与上一节冲突，请选择更晚的时间</string>
+    <string name="conflict_title">上课时间冲突</string>
+    <string name="period_correction">第 %1$d 节与第 %2$d 节重叠。要自动更正本时段的后续课程吗？\n\n第 %2$d 节：%3$s → %4$s\n课间 %5$d 分钟，每节课 %6$d 分钟。\n本时段最后一节：%7$s\n\n其他时段的时间保持不变。</string>
+    <string name="period_section_conflict">下一时段从 %1$s 开始，当前时段的课程无法在此之前排完。请手动调整课程时间或减少节数。下一时段的时间已保留。</string>
+    <string name="manual_adjust_period">手动调整</string>
+    <string name="auto_correct_period">自动更正</string>
+    <string name="period_overflow">当天剩余时间不足，请提前上课时间或减少节次。后续节次未改动。</string>
 </resources>

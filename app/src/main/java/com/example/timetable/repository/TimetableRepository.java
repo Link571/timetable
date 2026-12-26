@@ -74,15 +74,16 @@ public class TimetableRepository {
         return semesterDao.getAllSemesters();
     }
 
-    public void insertSemester(Semester semester) {
+    public void createActiveSemester(Semester semester, int[] counts, String[] times) {
         executor.execute(() -> {
-            semesterDao.insert(semester);
+            db.runInTransaction(() -> {
+                semesterDao.deactivateAll();
+                semester.setActive(true);
+                int id = (int) semesterDao.insert(semester);
+                PreferenceUtils.selectSchedule(appContext, id, counts, times);
+            });
             afterScheduleAffectingChange();
         });
-    }
-
-    public long insertSemesterSync(Semester semester) {
-        return semesterDao.insert(semester);
     }
 
     public void activateSemester(int semesterId) {
@@ -90,6 +91,7 @@ public class TimetableRepository {
             db.runInTransaction(() -> {
                 semesterDao.deactivateAll();
                 semesterDao.activate(semesterId);
+                PreferenceUtils.selectSchedule(appContext, semesterId, null, null);
             });
             afterScheduleAffectingChange();
         });
@@ -120,6 +122,7 @@ public class TimetableRepository {
                 }
             });
             afterScheduleAffectingChange();
+            PreferenceUtils.forgetSchedule(appContext, semesterId);
         });
     }
 
@@ -237,6 +240,7 @@ public class TimetableRepository {
 
     public void handleAlarm(long firedAt) {
         Semester semester = semesterDao.getActiveSemesterSync();
+        PreferenceUtils.selectSchedule(appContext, semester == null ? 0 : semester.getId(), null, null);
         List<Course> courses = semester == null ? java.util.Collections.emptyList()
                 : courseDao.getCoursesBySemesterSync(semester.getId());
         NotificationHelper.scheduleNext(appContext, semester, courses, firedAt);

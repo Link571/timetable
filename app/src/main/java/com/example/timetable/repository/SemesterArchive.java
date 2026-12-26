@@ -6,6 +6,7 @@ import com.example.timetable.data.database.AppDatabase;
 import com.example.timetable.data.model.Course;
 import com.example.timetable.data.model.Semester;
 import com.example.timetable.util.DateUtils;
+import com.example.timetable.util.PreferenceUtils;
 import com.example.timetable.util.ScheduleRules;
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -113,6 +114,8 @@ public final class SemesterArchive {
                 c.setSemesterId(id);
                 db.courseDao().insert(c);
             }
+            PreferenceUtils.selectSchedule(context, id, PreferenceUtils.getPeriodCounts(context),
+                    PreferenceUtils.getPeriodTimes(context));
         });
         TimetableRepository.getInstance(context).refreshSchedule();
     }

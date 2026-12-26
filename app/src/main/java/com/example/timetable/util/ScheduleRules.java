@@ -1,7 +1,61 @@
 package com.example.timetable.util;
 
 public final class ScheduleRules {
+    public static final int LESSON_MINUTES = 45;
+    public static final int BREAK_MINUTES = 10;
+    private static final int DAY = 24 * 60;
+
     private ScheduleRules() {}
+
+    private static String clock(int minutes) {
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60);
+    }
+
+    public static int start(String range) {
+        return minutes(range.split("-", -1)[0]);
+    }
+
+    public static int end(String range) {
+        String[] pair = range.split("-", -1);
+        return pair.length == 2 ? minutes(pair[1]) : -1;
+    }
+
+    /** Returns null when a full period would cross midnight. */
+    public static String defaultPeriod(int start) {
+        if (start < 0 || start >= DAY - LESSON_MINUTES) return null;
+        return clock(start) + "-" + clock(start + LESSON_MINUTES);
+    }
+
+    public static String editPeriod(String current, boolean editStart, int selected) {
+        if (editStart) return defaultPeriod(selected);
+        int from = start(current);
+        if (from < 0 || selected <= from || selected >= DAY) return null;
+        return clock(from) + "-" + clock(selected);
+    }
+
+    public static boolean overlapsNext(String[] times, int index) {
+        return index + 1 < times.length && end(times[index]) > start(times[index + 1]);
+    }
+
+    /** Exclusive end of the morning, afternoon or evening containing this zero-based index. */
+    public static int sectionEnd(int[] counts, int index) {
+        int limit = 0;
+        for (int count : counts) {
+            limit += count;
+            if (index < limit) return limit;
+        }
+        throw new IndexOutOfBoundsException("Unknown period " + index);
+    }
+
+    /** Keep the next section's chosen start intact, even when it differs from the default. */
+    public static String[] rescheduleAfter(String[] times, int index, int sectionEnd) {
+        String[] proposal = times.clone();
+        for (int i = index + 1; i < sectionEnd; i++) {
+            proposal[i] = defaultPeriod(end(proposal[i - 1]) + BREAK_MINUTES);
+            if (proposal[i] == null) return null;
+        }
+        return overlapsNext(proposal, sectionEnd - 1) ? null : proposal;
+    }
 
     public static int minutes(String value) {
         if (value == null || !value.matches("([01][0-9]|2[0-3]):[0-5][0-9]")) return -1;

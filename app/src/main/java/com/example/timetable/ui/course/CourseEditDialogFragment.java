@@ -76,12 +76,10 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         BottomSheetDialog dialog = (BottomSheetDialog) super.onCreateDialog(savedInstanceState);
-        dialog.setOnShowListener(d -> {
-            View bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
-            if (bottomSheet != null) {
-                BottomSheetBehavior.from(bottomSheet).setState(BottomSheetBehavior.STATE_EXPANDED);
-            }
-        });
+        // Keep vertical swipes inside the form, including downward swipes from the notes field.
+        BottomSheetBehavior<?> sheet = dialog.getBehavior();
+        sheet.setDraggable(false);
+        dialog.setOnShowListener(d -> sheet.setState(BottomSheetBehavior.STATE_EXPANDED));
         return dialog;
     }
 
