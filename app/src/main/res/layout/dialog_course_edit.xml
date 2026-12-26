@@ -3,8 +3,17 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_app"
+    android:theme="@style/CourseEditorTheme"
+    android:background="@color/settings_bg"
     android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="6dp" android:paddingBottom="6dp">
+        <ImageButton android:id="@+id/close_form" android:layout_width="48dp" android:layout_height="48dp"
+            android:src="@drawable/ic_pref_back" android:contentDescription="@string/cancel"
+            android:background="?attr/selectableItemBackgroundBorderless" />
+        <TextView android:id="@+id/form_title" style="@style/CourseHeading"
+            android:text="@string/add_course" android:textSize="21sp" />
+    </LinearLayout>
     <androidx.core.widget.NestedScrollView
         android:id="@+id/course_form"
         android:layout_width="match_parent"
@@ -15,72 +24,60 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingStart="16dp" android:paddingEnd="16dp">
 
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+        <com.google.android.material.card.MaterialCardView style="@style/CourseCard">
             <LinearLayout style="@style/SettingsCardContent">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:text="@string/basic_info"
-                    android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle2"
-                    android:textColor="?attr/colorPrimary"
-                    android:textStyle="bold" />
+                <TextView style="@style/CourseHeading" android:text="@string/basic_info"
+                    android:drawableStart="@drawable/ic_pref_semester"
+                    android:layout_marginBottom="12dp" />
 
                 <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    style="@style/CourseInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:hint="@string/course_name_hint"
-                    app:counterEnabled="true"
-                    app:counterMaxLength="30"
                     app:placeholderText="@string/course_name_placeholder">
                     <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/et_name"
+                        android:id="@+id/et_name" android:inputType="textCapSentences"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:maxLength="30" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    style="@style/CourseInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:hint="@string/teacher_hint"
                     app:placeholderText="@string/teacher_placeholder">
                     <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/et_teacher"
+                        android:id="@+id/et_teacher" android:inputType="textCapSentences"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    style="@style/CourseInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
                     android:hint="@string/classroom_hint"
                     app:placeholderText="@string/classroom_placeholder">
                     <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/et_classroom"
+                        android:id="@+id/et_classroom" android:inputType="textCapSentences"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
                 </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+        <com.google.android.material.card.MaterialCardView style="@style/CourseCard">
             <LinearLayout style="@style/SettingsCardContent">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
-                    android:text="@string/time_schedule"
-                    android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle2"
-                    android:textColor="?attr/colorPrimary"
-                    android:textStyle="bold" />
+                <TextView style="@style/CourseHeading" android:text="@string/time_schedule"
+                    android:drawableStart="@drawable/ic_pref_time"
+                    android:layout_marginBottom="12dp" />
 
                 <LinearLayout style="@style/SettingsRow">
                     <TextView
@@ -89,13 +86,16 @@
                         android:layout_marginEnd="12dp"
                         android:text="@string/weekday"
                         android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
-                    <Spinner
-                        android:id="@+id/spinner_day"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_period_label"
-                        android:paddingHorizontal="12dp" />
+                    <FrameLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                        android:layout_weight="1" android:background="@drawable/bg_period_label">
+                        <Spinner android:id="@+id/spinner_day" android:layout_width="match_parent"
+                            android:layout_height="48dp" android:paddingEnd="32dp"
+                            android:background="?attr/selectableItemBackground" />
+                        <ImageView android:layout_width="16dp" android:layout_height="16dp"
+                            android:layout_gravity="end|center_vertical" android:layout_marginEnd="14dp"
+                            android:importantForAccessibility="no" android:rotation="90"
+                            android:src="@drawable/ic_pref_next" />
+                    </FrameLayout>
                 </LinearLayout>
 
                 <LinearLayout
@@ -143,44 +143,39 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView android:id="@+id/week_panel" style="@style/SettingsCard">
+        <com.google.android.material.card.MaterialCardView android:id="@+id/week_panel" style="@style/CourseCard">
             <LinearLayout style="@style/SettingsCardContent">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
-                    android:text="@string/week_schedule"
-                    android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle2"
-                    android:textColor="?attr/colorPrimary"
-                    android:textStyle="bold" />
+                <TextView style="@style/CourseHeading" android:text="@string/week_schedule"
+                    android:drawableStart="@drawable/ic_pref_week"
+                    android:layout_marginBottom="12dp" />
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/chip_group_week"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    app:chipSpacing="6dp"
+                    app:chipSpacing="4dp"
                     app:selectionRequired="true"
                     app:singleSelection="true">
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_all"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
+                        style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/all_weeks" />
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_odd"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
+                        style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/odd_weeks" />
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_even"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
+                        style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/even_weeks" />
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_custom"
-                        style="@style/Widget.MaterialComponents.Chip.Filter"
+                        style="@style/Widget.Material3.Chip.Filter"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/custom_weeks" />
@@ -195,16 +190,11 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <com.google.android.material.card.MaterialCardView style="@style/SettingsCard">
+        <com.google.android.material.card.MaterialCardView style="@style/CourseCard">
             <LinearLayout style="@style/SettingsCardContent">
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="10dp"
-                    android:text="@string/personalization"
-                    android:textAppearance="@style/TextAppearance.MaterialComponents.Subtitle2"
-                    android:textColor="?attr/colorPrimary"
-                    android:textStyle="bold" />
+                <TextView style="@style/CourseHeading" android:text="@string/personalization"
+                    android:drawableStart="@drawable/ic_pref_theme"
+                    android:layout_marginBottom="12dp" />
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -221,10 +211,10 @@
                         android:layout_height="wrap_content"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:paddingVertical="2dp" />
+                        android:paddingTop="2dp" android:paddingBottom="2dp" />
                 </HorizontalScrollView>
                 <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    style="@style/CourseInput"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
@@ -241,7 +231,7 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
         <LinearLayout
-            android:paddingHorizontal="16dp"
+            android:paddingStart="16dp" android:paddingEnd="16dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
@@ -252,7 +242,7 @@
                 style="@style/Widget.MaterialComponents.Button"
                 android:layout_width="0dp"
                 android:layout_height="@dimen/dialog_button_height"
-                android:layout_marginEnd="8dp"
+                app:cornerRadius="18dp"
                 android:layout_weight="1"
                 android:text="@string/save_course"
                 android:textSize="16sp" />
@@ -263,8 +253,8 @@
                 android:layout_height="@dimen/dialog_button_height"
                 android:layout_weight="1"
                 android:text="@string/delete_course"
-                android:textColor="@color/white"
+                android:layout_marginStart="10dp" app:cornerRadius="18dp" android:textColor="@color/error_red"
                 android:visibility="gone"
-                app:backgroundTint="@color/error_red" />
+                app:backgroundTint="@color/surface_light" />
         </LinearLayout>
 </LinearLayout>

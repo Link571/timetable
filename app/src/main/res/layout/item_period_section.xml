@@ -1,0 +1,15 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/SettingsCardContent" android:layout_marginBottom="14dp"
+    android:background="@drawable/course_surface">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+        <TextView android:id="@+id/section_title" style="@style/CourseHeading"
+            android:layout_width="0dp" android:layout_weight="1" />
+        <TextView android:id="@+id/total" style="@style/CourseBadge" />
+    </LinearLayout>
+    <com.google.android.material.slider.Slider android:id="@+id/slider"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:valueFrom="1" android:valueTo="10" android:stepSize="1" />
+    <LinearLayout android:id="@+id/rows" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="vertical" />
+</LinearLayout>

@@ -7,13 +7,13 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.graphics.Insets;
+import com.example.timetable.R;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.ItemTouchHelper;
-import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.timetable.data.model.Course;
@@ -38,6 +38,7 @@ public class CourseManagementFragment extends Fragment {
             if (fields.toLowerCase(java.util.Locale.ROOT).contains(query)) matches.add(c);
         }
         adapter.submitList(matches);
+        binding.courseCount.setText(getString(query.isEmpty() ? R.string.course_count : R.string.course_matches, matches.size()));
         binding.tvEmpty.setText(query.isEmpty() ? com.example.timetable.R.string.empty_course_list : com.example.timetable.R.string.no_results);
         binding.tvEmpty.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
     }
@@ -73,7 +74,8 @@ public class CourseManagementFragment extends Fragment {
             CourseEditDialogFragment dialog = CourseEditDialogFragment.newInstance(course, 0, 0);
             dialog.show(getParentFragmentManager(), "CourseEditDialog");
         });
-        binding.rvCourseList.setLayoutManager(new LinearLayoutManager(requireContext()));
+        int columns = getResources().getInteger(com.example.timetable.R.integer.course_columns);
+        binding.rvCourseList.setLayoutManager(new GridLayoutManager(requireContext(), columns));
         binding.rvCourseList.setAdapter(adapter);
 
         // Swipe to delete

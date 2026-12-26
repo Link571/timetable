@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">课程表</string>
-    <string name="app_version">课程表 v%s</string>
+    <string name="app_version">课程表 %s</string>
     <string name="title_timetable">课表</string>
     <string name="title_courses">课程</string>
     <string name="title_settings">设置</string>

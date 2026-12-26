@@ -4,33 +4,45 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_app">
+    android:background="@color/settings_bg">
 
-    <EditText android:id="@+id/search" android:layout_width="match_parent"
-        android:layout_height="52dp" android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="10dp" android:paddingHorizontal="16dp"
-        android:background="@drawable/bg_period_label" android:textSize="15sp"
-        android:inputType="text" android:imeOptions="actionSearch"
-        android:hint="@string/find_course" />
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_course_list"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:layout_marginTop="72dp"
-        android:paddingHorizontal="4dp"
-        android:paddingBottom="88dp" />
-
-    <TextView
-        android:id="@+id/tv_empty"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:gravity="center"
-        android:padding="24dp"
-        android:text="@string/empty_course_list"
-        android:textColor="@color/text_secondary"
-        android:textSize="16sp"
-        android:visibility="gone" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="14dp" android:paddingBottom="14dp" android:gravity="center_vertical">
+            <TextView style="@style/CourseHeading" android:textSize="27sp" android:text="@string/title_courses" />
+            <TextView android:id="@+id/course_count" style="@style/CourseBadge" android:layout_marginStart="12dp" />
+        </LinearLayout>
+        <EditText android:id="@+id/search" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp"
+            android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="10dp" android:paddingBottom="10dp" android:singleLine="true"
+            android:drawableStart="@drawable/ic_course_search" android:drawablePadding="10dp"
+            android:background="@drawable/course_surface" android:textSize="15sp"
+            android:textColorHint="@color/text_secondary" android:textColor="@color/text_primary"
+            android:inputType="text" android:imeOptions="actionSearch" android:hint="@string/find_course" />
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1" android:layout_marginTop="10dp">
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rv_course_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingStart="10dp" android:paddingEnd="10dp"
+                android:paddingBottom="88dp" />
+            <TextView
+                android:id="@+id/tv_empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center" android:layout_marginBottom="60dp"
+                android:drawableTop="@drawable/ic_pref_semester" android:drawableTint="?attr/colorPrimary"
+                android:drawablePadding="12dp" android:gravity="center"
+                android:padding="24dp"
+                android:text="@string/empty_course_list"
+                android:textColor="@color/text_secondary"
+                android:textSize="16sp"
+                android:visibility="gone" />
+        </FrameLayout>
+    </LinearLayout>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/fab_add_course"
@@ -40,8 +52,8 @@
         android:layout_margin="16dp"
         android:contentDescription="@string/add_course"
         android:src="@drawable/ic_add"
-        app:backgroundTint="@color/accent"
-        app:tint="@android:color/white"
+        app:backgroundTint="?attr/colorPrimary"
+        app:tint="?attr/colorOnPrimary"
         app:fabSize="normal"
         app:maxImageSize="24dp" />
 

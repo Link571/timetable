@@ -78,6 +78,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         BottomSheetDialog dialog = (BottomSheetDialog) super.onCreateDialog(savedInstanceState);
         // Keep vertical swipes inside the form, including downward swipes from the notes field.
         BottomSheetBehavior<?> sheet = dialog.getBehavior();
+        sheet.setMaxWidth(Math.round(640 * getResources().getDisplayMetrics().density));
         sheet.setDraggable(false);
         dialog.setOnShowListener(d -> sheet.setState(BottomSheetBehavior.STATE_EXPANDED));
         return dialog;
@@ -95,6 +96,9 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        binding.closeForm.setOnClickListener(v -> dismiss());
+        binding.formTitle.setText(existingCourse == null ? R.string.add_course
+                : occurrence == -1 ? R.string.course_copy_title : R.string.course_edit_title);
         setupDaySpinner();
         setupPeriodPicker();
         setupDurationPicker();

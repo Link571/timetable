@@ -21,7 +21,7 @@ import com.example.timetable.databinding.FragmentTimetableBinding;
 import com.example.timetable.R;
 import com.example.timetable.ui.course.CourseEditDialogFragment;
 import com.example.timetable.ui.course.CourseSlotDialogFragment;
-import com.example.timetable.ui.widget.SwipeHorizontalScrollView;
+import com.example.timetable.ui.widget.WeekSwipeLayout;
 import com.example.timetable.util.PreferenceUtils;
 
 public class TimetableFragment extends Fragment {
@@ -97,7 +97,7 @@ public class TimetableFragment extends Fragment {
                     }).show();
         });
         binding.tvEmpty.setOnClickListener(v -> createSemester());
-        binding.hsvTimetable.addOnLayoutChangeListener((v,l,top,r,b,ol,ot,or,ob) -> {
+        binding.weekViewport.addOnLayoutChangeListener((v,l,top,r,b,ol,ot,or,ob) -> {
             if (r - l != or - ol) render();
         });
         viewModel.getGridData().observe(getViewLifecycleOwner(), items -> {
@@ -110,7 +110,7 @@ public class TimetableFragment extends Fragment {
                     timetableArea.removeCallbacks(animationTimeoutRunnable);
                     final int animationGeneration = weekAnimationGeneration;
 
-                    int screenWidth = getResources().getDisplayMetrics().widthPixels;
+                    int screenWidth = timetableArea.getWidth();
                     // 新内容从滑动方向的对侧开始，全程不透明
                     timetableArea.setTranslationX(pendingWeekDir > 0 ? screenWidth : -screenWidth);
                     timetableArea.setAlpha(1f);
@@ -153,9 +153,8 @@ public class TimetableFragment extends Fragment {
         // 左右滑动切换周次 —— 手指拖动时内容实时跟随，松手后平滑完成或弹回
         int swipeMinPx = (int) TypedValue.applyDimension(
             TypedValue.COMPLEX_UNIT_DIP, SWIPE_MIN_DISTANCE_DP, getResources().getDisplayMetrics());
-        int screenWidth = getResources().getDisplayMetrics().widthPixels;
 
-        binding.hsvTimetable.setOnSwipeListener(new SwipeHorizontalScrollView.OnSwipeListener() {
+        binding.weekViewport.setOnSwipeListener(new WeekSwipeLayout.OnSwipeListener() {
             @Override
             public void onSwipeStart() {
                 // 新手势可以安全打断尚未结束的切周动画，避免页面停在屏幕边缘。
@@ -178,7 +177,7 @@ public class TimetableFragment extends Fragment {
 
                 binding.timetableContainer.setTranslationX(dx);
                 float absDx = Math.abs(dx);
-                binding.timetableContainer.setAlpha(1f - Math.min(absDx / (float) screenWidth, 1f) * 0.15f);
+                binding.timetableContainer.setAlpha(1f - Math.min(absDx / Math.max(1, binding.weekViewport.getWidth()), 1f) * 0.15f);
             }
 
             @Override
@@ -296,7 +295,7 @@ public class TimetableFragment extends Fragment {
         if (binding == null || viewModel == null) return;
         com.example.timetable.data.model.Semester semester = viewModel.semester();
         boolean ready = semester != null;
-        binding.hsvTimetable.setVisibility(ready ? View.VISIBLE : View.GONE);
+        binding.weekViewport.setVisibility(ready ? View.VISIBLE : View.GONE);
         binding.tvEmpty.setVisibility(ready ? View.GONE : View.VISIBLE);
         binding.tvEmpty.setText("＋  创建第一个学期");
         binding.semesterLabel.setText(ready ? semester.getName() + "  ·  共 " + semester.getTotalWeeks() + " 周" : "欢迎使用课程表");

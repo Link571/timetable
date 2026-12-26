@@ -10,6 +10,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.example.timetable.data.database.AppDatabase;
 import com.example.timetable.data.model.Semester;
+import com.example.timetable.util.PreferenceUtils;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -118,6 +119,42 @@ public class FirstRunNavigationTest {
             onView(withId(R.id.et_notes)).check(matches(withText("Draft")));
             onView(withId(R.id.btn_save)).check(matches(isDisplayed()));
         } finally {
+            db.semesterDao().deleteById(id);
+        }
+    }
+
+    @Test public void weekendGridFitsAndSwipesBothWays() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        AppDatabase db = AppDatabase.getInstance(context);
+        assumeTrue(db.semesterDao().getAllSemestersSync().isEmpty());
+        int previous = PreferenceUtils.getWeekMode(context);
+        Semester term = new Semester();
+        term.setName("Weekend");
+        term.setStartDate(System.currentTimeMillis());
+        term.setTotalWeeks(16);
+        term.setActive(true);
+        int id = (int) db.semesterDao().insert(term);
+        PreferenceUtils.setWeekMode(context, PreferenceUtils.WEEK_MODE_WEEKEND);
+        try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
+            onView(withId(R.id.week_viewport)).perform(androidx.test.espresso.action.ViewActions.swipeLeft());
+            onView(withId(R.id.tv_week_info)).check(matches(withText("第 2 周 ▾")));
+            // The incoming week starts off-screen. Wait for it to be available for the reverse gesture.
+            java.util.concurrent.atomic.AtomicBoolean centered = new java.util.concurrent.atomic.AtomicBoolean();
+            await(() -> {
+                scenario.onActivity(activity -> centered.set(
+                        activity.findViewById(R.id.timetable_container).getTranslationX() == 0f));
+                return centered.get();
+            });
+            onView(withId(R.id.week_viewport)).perform(androidx.test.espresso.action.ViewActions.swipeRight());
+            onView(withId(R.id.tv_week_info)).check(matches(withText("第 1 周 ▾")));
+            scenario.onActivity(activity -> {
+                android.view.ViewGroup header = activity.findViewById(R.id.header_row);
+                android.view.View viewport = activity.findViewById(R.id.week_viewport);
+                assertTrue(header.getChildCount() == 8 && header.getWidth() == viewport.getWidth());
+                assertTrue(!viewport.canScrollHorizontally(1) && !viewport.canScrollHorizontally(-1));
+            });
+        } finally {
+            PreferenceUtils.setWeekMode(context, previous);
             db.semesterDao().deleteById(id);
         }
     }

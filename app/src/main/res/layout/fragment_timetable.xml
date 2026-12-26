@@ -3,7 +3,8 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/bg_app">
-    <LinearLayout android:id="@+id/timetable_container" android:orientation="vertical"
+    <LinearLayout android:id="@+id/timetable_container"
+        android:layout_marginStart="@dimen/timetable_gutter" android:layout_marginEnd="@dimen/timetable_gutter" android:orientation="vertical"
         android:layout_width="match_parent" android:layout_height="match_parent">
         <TextView android:id="@+id/semester_label" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:paddingStart="18dp" android:paddingEnd="18dp"
@@ -35,10 +36,9 @@
             android:lineSpacingExtra="3dp" android:minHeight="48dp" android:gravity="center_vertical" android:paddingHorizontal="16dp"
             android:paddingVertical="10dp" android:textSize="15sp" android:textColor="@color/text_primary"
             android:background="@drawable/bg_period_label" />
-        <com.example.timetable.ui.widget.SwipeHorizontalScrollView android:id="@+id/hsv_timetable"
-            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-            android:fillViewport="true" android:scrollbars="none">
-            <LinearLayout android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="vertical">
+        <com.example.timetable.ui.widget.WeekSwipeLayout android:id="@+id/week_viewport"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
                 <LinearLayout android:id="@+id/header_row" android:layout_width="match_parent"
                     android:orientation="horizontal" android:layout_height="52dp" />
                 <ScrollView android:id="@+id/period_scroll" android:layout_width="match_parent" android:layout_height="match_parent"
@@ -46,7 +46,7 @@
                     <FrameLayout android:id="@+id/grid" android:layout_width="match_parent" android:layout_height="wrap_content" />
                 </ScrollView>
             </LinearLayout>
-        </com.example.timetable.ui.widget.SwipeHorizontalScrollView>
+        </com.example.timetable.ui.widget.WeekSwipeLayout>
         <TextView android:id="@+id/tv_empty" android:layout_width="match_parent" android:layout_height="0dp"
             android:layout_weight="1" android:gravity="center" android:textSize="18sp"
             android:textColor="?attr/colorPrimary" android:visibility="gone" />

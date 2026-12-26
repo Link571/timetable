@@ -1,0 +1,49 @@
+<resources>
+    <style name="CourseEditorTheme">
+        <item name="elevationOverlayEnabled">false</item>
+        <item name="colorSecondaryContainer">@color/surface_tint</item>
+        <item name="colorOnSecondaryContainer">?attr/colorPrimary</item>
+    </style>
+    <string name="course_count">%d 门</string>
+    <string name="course_matches">找到 %d 门</string>
+    <string name="course_edit_title">编辑课程</string>
+    <string name="course_copy_title">复制课程</string>
+    <string name="period_number">第 %d 节</string>
+    <string name="period_range">第 %1$d–%2$d 节</string>
+    <string name="period_total">%d 节</string>
+    <style name="CourseCard" parent="SettingsCard">
+        <item name="cardCornerRadius">22dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="android:layout_marginBottom">14dp</item>
+    </style>
+    <style name="CourseHeading">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:drawablePadding">9dp</item>
+        <item name="android:drawableTint">?attr/colorPrimary</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">17sp</item>
+    </style>
+    <style name="CourseInput" parent="Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">14dp</item>
+        <item name="boxCornerRadiusTopEnd">14dp</item>
+        <item name="boxCornerRadiusBottomStart">14dp</item>
+        <item name="boxCornerRadiusBottomEnd">14dp</item>
+        <item name="boxStrokeColor">@color/course_outline</item>
+        <item name="android:textColorHint">@color/text_secondary</item>
+    </style>
+    <style name="CourseBadge">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingTop">5dp</item>
+        <item name="android:paddingBottom">5dp</item>
+        <item name="android:background">@drawable/course_pill</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+</resources>

@@ -40,7 +40,7 @@
         <item name="android:textColor">@color/text_primary</item>
         <item name="android:drawablePadding">17dp</item>
         <item name="android:drawableEnd">@drawable/ic_pref_next</item>
-        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:background">@drawable/settings_entry</item>
         <item name="android:focusable">true</item>
     </style>
     <style name="PreferenceDivider">

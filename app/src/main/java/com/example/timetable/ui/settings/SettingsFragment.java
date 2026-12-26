@@ -29,7 +29,7 @@ import androidx.navigation.fragment.NavHostFragment;
 
 import com.example.timetable.BuildConfig;
 import com.example.timetable.data.model.Semester;
-import com.example.timetable.databinding.FragmentSettingsBinding;
+import com.example.timetable.databinding.SettingsScreenBinding;
 import com.example.timetable.R;
 import com.example.timetable.util.ColorUtils;
 import com.example.timetable.util.DateUtils;
@@ -45,7 +45,7 @@ import java.util.Locale;
 
 public class SettingsFragment extends Fragment {
 
-    private FragmentSettingsBinding binding;
+    private SettingsScreenBinding binding;
     private int selectedMenu;
     private int menuScroll;
     private final androidx.activity.OnBackPressedCallback detailBack =
@@ -63,7 +63,7 @@ public class SettingsFragment extends Fragment {
         for (View entry : new View[]{binding.menuSemester, binding.menuWeek, binding.menuReminder,
                 binding.menuDisplay, binding.menuTheme, binding.menuAbout}) {
             entry.setOnClickListener(v -> {
-                menuScroll = binding.getRoot().getScrollY();
+                menuScroll = binding.menuScroll.getScrollY();
                 showPage(v.getId());
             });
         }
@@ -71,11 +71,21 @@ public class SettingsFragment extends Fragment {
     }
 
     private void showPage(int menuId) {
+        boolean split = getResources().getBoolean(R.bool.settings_two_pane);
+        if (selectedMenu != 0) {
+            View previous = binding.settingsMenu.findViewById(selectedMenu);
+            if (previous != null) previous.setActivated(false);
+        }
+        if (menuId != 0 && binding.settingsMenu.findViewById(menuId) == null) menuId = 0;
         selectedMenu = menuId;
+        if (split && menuId == 0) menuId = R.id.menu_semester;
         boolean detail = menuId != 0;
-        detailBack.setEnabled(detail);
-        binding.settingsMenu.setVisibility(detail ? View.GONE : View.VISIBLE);
-        binding.detailHeader.setVisibility(detail ? View.VISIBLE : View.GONE);
+        detailBack.setEnabled(detail && !split);
+        binding.menuScroll.setVisibility(split || !detail ? View.VISIBLE : View.GONE);
+        binding.detailScroll.setVisibility(detail ? View.VISIBLE : View.GONE);
+        binding.settingsBack.setVisibility(split ? View.GONE : View.VISIBLE);
+        binding.detailHeader.setVisibility(View.VISIBLE);
+        binding.menuSemester.setActivated(split && menuId == R.id.menu_semester);
         binding.btnAddSemester.setVisibility(menuId == R.id.menu_semester ? View.VISIBLE : View.GONE);
         binding.panelSemester.setVisibility(menuId == R.id.menu_semester ? View.VISIBLE : View.GONE);
         binding.panelWeek.setVisibility(menuId == R.id.menu_week ? View.VISIBLE : View.GONE);
@@ -85,11 +95,15 @@ public class SettingsFragment extends Fragment {
         binding.panelAbout.setVisibility(menuId == R.id.menu_about ? View.VISIBLE : View.GONE);
         if (detail) {
             TextView entry = binding.settingsMenu.findViewById(menuId);
+            entry.setActivated(split);
             binding.detailTitle.setText(entry.getText());
         }
-        android.widget.ScrollView root = binding.getRoot();
-        ViewCompat.setAccessibilityPaneTitle(root, detail ? binding.detailTitle.getText() : getString(R.string.title_settings));
-        root.post(() -> root.scrollTo(0, detail ? 0 : menuScroll));
+        ViewCompat.setAccessibilityPaneTitle(binding.detailScroll, binding.detailTitle.getText());
+        binding.detailScroll.scrollTo(0, 0);
+        if (!detail) {
+            View list = binding.menuScroll;
+            list.post(() -> list.scrollTo(0, menuScroll));
+        }
     }
 
     @Override public void onSaveInstanceState(@NonNull Bundle state) {
@@ -100,7 +114,7 @@ public class SettingsFragment extends Fragment {
             state.putInt("settings_page", selectedMenu);
         }
         state.putInt("settings_scroll", selectedMenu == 0 && binding != null
-                ? binding.getRoot().getScrollY() : menuScroll);
+                ? binding.menuScroll.getScrollY() : menuScroll);
     }
 
     private final androidx.activity.result.ActivityResultLauncher<String> exportFile =
@@ -134,7 +148,7 @@ public class SettingsFragment extends Fragment {
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
                              @Nullable Bundle savedInstanceState) {
-        binding = FragmentSettingsBinding.inflate(inflater, container, false);
+        binding = SettingsScreenBinding.inflate(inflater, container, false);
         // 适配状态栏：给根布局添加顶部内边距
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
             int statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
@@ -143,6 +157,8 @@ public class SettingsFragment extends Fragment {
             int clearance = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + Math.round(84 * density);
             View body = binding.settingsBody;
             body.setPadding(body.getPaddingLeft(), body.getPaddingTop(), body.getPaddingRight(), clearance);
+            View menu = binding.settingsMenu;
+            menu.setPadding(menu.getPaddingLeft(), menu.getPaddingTop(), menu.getPaddingRight(), clearance);
             return insets;
         });
         return binding.getRoot();

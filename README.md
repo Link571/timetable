@@ -2,13 +2,19 @@
 
 一款面向学生的 Android 课程表应用。打开首页就能看到正在上的课，或者下一节课的时间和教室。课程数据保存在本机，无需注册账号。
 
-**v2.1.0** · Android 7.0 及以上 · Java · Room · Material 3
+**v2.1.1** · Android 7.0 及以上 · Java · Room · Material 3
 
 [查看已发布版本](https://github.com/Link571/timetable/releases) · [反馈问题](https://github.com/Link571/timetable/issues)
 
 | 校园晨光启动页 | 本周课表 | 深色模式 |
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/launch.png" width="240" alt="小芽日历与校园晨景"> | <img src="docs/screenshots/week.png" width="240" alt="浅色周课表，突出显示正在上的物理实验"> | <img src="docs/screenshots/night.png" width="240" alt="深色周课表"> |
+
+## v2.1.1 更新
+
+- 修复开启周末课程后无法左右滑动切换周次的问题。
+- 修复部分平板点击「设置」时闪退的问题。宽屏下，设置菜单与详情并排显示，课程列表采用双列布局。
+- 优化课程列表、添加与编辑课程、课程时间设置界面。课程卡片突出星期和节次，时间设置按上午、下午和晚课分组。
 
 ## v2.1.0 更新
 

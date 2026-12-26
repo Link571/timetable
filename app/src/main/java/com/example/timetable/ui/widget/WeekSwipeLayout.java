@@ -4,12 +4,12 @@ import android.content.Context;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.ViewConfiguration;
-import android.widget.HorizontalScrollView;
+import android.widget.FrameLayout;
 
 import androidx.annotation.Nullable;
 
 /** Gives horizontal gestures to the timetable before child cards consume them. */
-public class SwipeHorizontalScrollView extends HorizontalScrollView {
+public class WeekSwipeLayout extends FrameLayout {
 
     public interface OnSwipeListener {
         void onSwipeStart();
@@ -23,7 +23,7 @@ public class SwipeHorizontalScrollView extends HorizontalScrollView {
     private boolean horizontalGesture;
     private OnSwipeListener swipeListener;
 
-    public SwipeHorizontalScrollView(Context context, @Nullable AttributeSet attrs) {
+    public WeekSwipeLayout(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         setOverScrollMode(OVER_SCROLL_NEVER);
@@ -35,9 +35,6 @@ public class SwipeHorizontalScrollView extends HorizontalScrollView {
 
     @Override
     public boolean onInterceptTouchEvent(MotionEvent event) {
-        if (canScrollHorizontally(-1) || canScrollHorizontally(1)) {
-            return super.onInterceptTouchEvent(event);
-        }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 downX = event.getRawX();
@@ -70,7 +67,9 @@ public class SwipeHorizontalScrollView extends HorizontalScrollView {
     @Override
     public boolean onTouchEvent(MotionEvent event) {
         if (!horizontalGesture) {
-            return super.onTouchEvent(event);
+            // A non-clickable header or gap has no child to intercept on MOVE.
+            if (event.getActionMasked() == MotionEvent.ACTION_MOVE) onInterceptTouchEvent(event);
+            if (!horizontalGesture) return true;
         }
 
         float distanceX = event.getRawX() - downX;

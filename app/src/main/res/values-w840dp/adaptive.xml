@@ -1,0 +1,5 @@
+<resources>
+    <bool name="settings_two_pane">true</bool>
+    <dimen name="settings_max_width">1120dp</dimen>
+    <integer name="course_columns">2</integer>
+</resources>

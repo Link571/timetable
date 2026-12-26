@@ -1,6 +1,8 @@
 package com.example.timetable.ui.course;
 
 import android.graphics.drawable.GradientDrawable;
+import androidx.core.graphics.ColorUtils;
+import com.example.timetable.R;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
@@ -79,22 +81,24 @@ public class CourseAdapter extends ListAdapter<Course, CourseAdapter.CourseViewH
 
         void bind(Course course) {
             binding.tvCourseName.setText(course.getName());
-            binding.tvTeacherRoom.setText(
-                (course.getTeacher() != null && !course.getTeacher().isEmpty() ? course.getTeacher() : "") +
-                "  " + course.getClassroom()
-            );
-            String dayInfo = WeekPatternUtils.getDayName(course.getDayOfWeek());
-            String timeInfo = dayInfo + " 第" + course.getStartPeriod() + "节";
-            if (course.getDuration() > 1) {
-                timeInfo += "-" + (course.getStartPeriod() + course.getDuration() - 1) + "节";
-            }
-            binding.tvTimeInfo.setText(timeInfo);
+            String teacher = course.getTeacher();
+            String room = course.getClassroom();
+            binding.tvTeacherRoom.setText(android.text.TextUtils.isEmpty(teacher) ? room
+                    : android.text.TextUtils.isEmpty(room) ? teacher : teacher + "  ·  " + room);
+            binding.colorDot.setText(WeekPatternUtils.getDayName(course.getDayOfWeek()));
+            int start = course.getStartPeriod();
+            binding.tvTimeInfo.setText(course.getDuration() == 1
+                    ? itemView.getContext().getString(R.string.period_number, start)
+                    : itemView.getContext().getString(R.string.period_range, start, start + course.getDuration() - 1));
 
             binding.tvWeekInfo.setText(WeekPatternUtils.formatForDisplay(
                 course.getWeekPattern(), totalWeeks));
 
-            GradientDrawable dot = (GradientDrawable) binding.colorDot.getBackground();
-            dot.setColor(course.getColor());
+            GradientDrawable dot = (GradientDrawable) binding.colorDot.getBackground().mutate();
+            int surface = itemView.getContext().getColor(R.color.surface_light);
+            int ink = itemView.getContext().getColor(R.color.text_primary);
+            dot.setColor(ColorUtils.blendARGB(surface, course.getColor(), .17f));
+            binding.colorDot.setTextColor(ColorUtils.blendARGB(ink, course.getColor(), .36f));
 
             itemView.setOnClickListener(v -> listener.onCourseClick(course));
         }
