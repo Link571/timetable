@@ -6,10 +6,7 @@
     <string name="title_courses">课程</string>
     <string name="title_settings">设置</string>
     <string name="add_course">添加课程</string>
-    <string name="course_info">课程信息</string>
     <string name="empty_course_list">暂无课程，点击右下角添加</string>
-    <string name="empty_timetable">本周暂无课程</string>
-    <string name="delete_semester">删除当前学期</string>
     <string name="week_mode_title">课表显示模式</string>
     <string name="week_mode_weekend">显示周末课程（周一至周日）</string>
     <string name="week_mode_hint">关闭后课表仅显示周一至周五</string>
@@ -18,7 +15,6 @@
     <string name="delete_named_semester">删除学期「%1$s」</string>
     <string name="current_semester_badge">当前</string>
     <string name="semester_empty">暂无学期，点击右上角的“＋”添加新学期</string>
-    <string name="week_display">第%d周</string>
     <string name="minutes_display">%d 分钟</string>
     <string name="course_conflict_title">课程时间冲突</string>
     <string name="course_conflict_message">"%1$s" 与以下课程时间冲突：\n\n%2$s\n%3$s 第%4$d-%5$d节\n\n是否仍然保存？</string>
@@ -28,8 +24,6 @@
     <string name="edit_semester">编辑学期</string>
     <string name="semester_name_hint">例如：2025-2026 第一学期</string>
     <string name="total_weeks_hint">总教学周数（默认 16）</string>
-    <string name="no_semester_to_delete">没有可删除的学期</string>
-    <string name="no_semester_to_edit">没有可编辑的学期</string>
     <string name="semester_name_required">请输入学期名称</string>
     <string name="semester_added">已添加 %s</string>
     <string name="semester_updated">已更新 %s</string>
@@ -47,18 +41,10 @@
     <string name="exact_alarm_permission_hint">未授予精确闹钟权限，提醒时间可能不够准确</string>
 
     <string name="course_time_title">课程时间设置</string>
-    <string name="course_time_desc">设置每日上午、下午、晚课节数，以及每节课的起止时间</string>
-    <string name="course_time_button">设置课程时间</string>
-    <string name="course_time_saved">课程时间已保存，请刷新课表查看</string>
     <string name="section_morning">上午课程</string>
     <string name="section_afternoon">下午课程</string>
     <string name="section_evening">晚课</string>
-    <string name="period_count_label">节数</string>
-    <string name="time_picker_title">选择时间</string>
 
-    <string name="theme_color_title">主题颜色</string>
-    <string name="theme_color_desc">选择主题色，立即生效</string>
-    <string name="theme_color_saved">主题色已保存</string>
     <string name="week_mode_saved">显示模式已保存，切换到课表页即可查看</string>
 
     <string name="about_title">关于</string>
@@ -90,7 +76,6 @@
     <string name="delete_course">删除课程</string>
     <string name="slot_empty">该时段暂无课程</string>
     <string name="slot_add_course">在此时段添加课程</string>
-    <string name="splash_subtitle">清晰安排每一节课</string>
     <string name="widget_name">课程表小部件</string>
     <string name="prev_action">‹</string>
     <string name="today_action">今天</string>
@@ -100,7 +85,6 @@
     <string name="next_desc">下一周</string>
     <string name="find_course">搜索课程、教师、教室或星期</string>
     <string name="no_results">没有符合条件的课程</string>
-    <string name="transfer">复制学期与导入导出</string>
     <string name="one_time">调课 / 停课</string>
     <string name="semester_periods">设置每节课时间（共 %1$d 节）</string>
     <string name="period_hint">默认每节课 %1$d 分钟，课间 %2$d 分钟。点击时间可修改。自动更正只调整当前时段，保留其他时段的开课时间。</string>

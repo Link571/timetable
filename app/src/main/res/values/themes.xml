@@ -20,18 +20,6 @@
         <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
     </style>
 
-    <style name="Theme.Timetable.Splash" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/blue_primary</item>
-        <item name="colorPrimaryVariant">@color/blue_primary_dark</item>
-        <item name="android:windowBackground">@drawable/bg_splash_gradient</item>
-        <item name="android:statusBarColor">@color/blue_primary</item>
-        <item name="android:navigationBarColor">@color/background_light</item>
-        <item name="android:windowLightStatusBar" tools:targetApi="m">false</item>
-        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
-        <item name="android:windowNoTitle">true</item>
-        <item name="android:windowActionBar">false</item>
-    </style>
-
     <style name="Widget.Timetable.Card" parent="Widget.MaterialComponents.CardView">
         <item name="cardCornerRadius">14dp</item>
         <item name="cardElevation">0dp</item>
@@ -48,44 +36,6 @@
         <item name="itemIconTint">@color/nav_tint</item>
         <item name="itemTextColor">@color/nav_tint</item>
         <item name="itemRippleColor">@color/blue_primary_light</item>
-    </style>
-
-    <style name="TimetableHeaderCell">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">match_parent</item>
-        <item name="android:gravity">center</item>
-        <item name="android:orientation">vertical</item>
-        <item name="android:paddingTop">4dp</item>
-        <item name="android:paddingBottom">3dp</item>
-    </style>
-
-    <style name="TimetableHeaderDay">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">0dp</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:gravity">center</item>
-        <item name="android:textColor">@android:color/white</item>
-        <item name="android:textSize">@dimen/timetable_header_text_size</item>
-        <item name="android:textStyle">bold</item>
-    </style>
-
-    <style name="TimetableHeaderDate">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:gravity">center</item>
-        <item name="android:textColor">#DDEBFF</item>
-        <item name="android:textSize">@dimen/timetable_header_date_text_size</item>
-    </style>
-
-    <style name="SettingsSectionTitle">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginStart">4dp</item>
-        <item name="android:layout_marginTop">2dp</item>
-        <item name="android:layout_marginBottom">8dp</item>
-        <item name="android:textAppearance">@style/TextAppearance.MaterialComponents.Subtitle2</item>
-        <item name="android:textColor">?attr/colorPrimary</item>
-        <item name="android:textStyle">bold</item>
     </style>
 
     <style name="SettingsCard">
