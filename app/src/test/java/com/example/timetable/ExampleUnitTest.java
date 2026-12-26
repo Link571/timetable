@@ -1,5 +1,6 @@
 package com.example.timetable;
 
+import com.example.timetable.data.model.Course;
 import com.example.timetable.util.DateUtils;
 import com.example.timetable.util.ScheduleRules;
 import com.example.timetable.util.WeekPatternUtils;
@@ -22,6 +23,23 @@ public class ExampleUnitTest {
         assertFalse(ScheduleRules.validSpan(12, 2, 12));
         assertTrue(ScheduleRules.validSpan(11, 2, 12));
     }
+    @Test public void offWeekCoursesNeverDisplaceAnActiveCourse() {
+        Course odd = new Course();
+        odd.setWeekPattern(java.util.Arrays.asList(1, 3));
+        Course even = new Course();
+        even.setWeekPattern(java.util.Arrays.asList(2, 4));
+        java.util.List<Course> slot = new java.util.ArrayList<>();
+        WeekPatternUtils.addToSlot(slot, odd, 2, false);
+        assertTrue(slot.isEmpty());
+        WeekPatternUtils.addToSlot(slot, odd, 2, true);
+        assertEquals(java.util.Collections.singletonList(odd), slot);
+        WeekPatternUtils.addToSlot(slot, even, 2, true);
+        WeekPatternUtils.addToSlot(slot, odd, 2, true);
+        assertEquals(java.util.Collections.singletonList(even), slot);
+        WeekPatternUtils.addToSlot(slot, even, 2, true);
+        assertEquals(2, slot.size());
+    }
+
     @Test public void alternatingWeeks() {
         assertEquals(java.util.Arrays.asList(1,3,5), WeekPatternUtils.generatePattern(5,"odd",null));
         assertEquals(java.util.Arrays.asList(2,4), WeekPatternUtils.generatePattern(5,"even",null));

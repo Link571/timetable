@@ -20,10 +20,23 @@ public class MainActivity extends AppCompatActivity {
 
     private ActivityMainBinding binding;
 
+    @Override protected void attachBaseContext(android.content.Context base) {
+        int percent = PreferenceUtils.fontPercent(base);
+        if (percent != 100) {
+            android.content.res.Configuration config = new android.content.res.Configuration();
+            config.fontScale = base.getResources().getConfiguration().fontScale * percent / 100f;
+            base = base.createConfigurationContext(config);
+        }
+        super.attachBaseContext(base);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         getDelegate().setLocalNightMode(nightMode());
         setTheme(R.style.Theme_Timetable);
+        int[] fonts = {0, R.style.AppFont1, R.style.AppFont2, R.style.AppFont3};
+        int font = fonts[PreferenceUtils.fontIndex(this)];
+        if (font != 0) getTheme().applyStyle(font, true);
         super.onCreate(savedInstanceState);
 
         binding = ActivityMainBinding.inflate(getLayoutInflater());

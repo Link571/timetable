@@ -7,4 +7,5 @@
     <color name="text_secondary">#B0BECE</color>
     <color name="blue_primary">#ADC9FF</color>
     <color name="blue_primary_light">#B7D3FF</color>
+    <color name="undo_action">@color/blue_primary_dark</color>
 </resources>

@@ -1,13 +1,14 @@
 package com.example.timetable.ui.course;
 
 import android.os.Bundle;
+import android.text.TextUtils;
+import android.widget.TextView;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import com.example.timetable.R;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
@@ -16,6 +17,8 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.example.timetable.R;
+import com.google.android.material.snackbar.Snackbar;
 import com.example.timetable.data.model.Course;
 import com.example.timetable.ui.settings.AddSemesterDialog;
 import com.example.timetable.databinding.FragmentCourseManagementBinding;
@@ -54,6 +57,7 @@ public class CourseManagementFragment extends Fragment {
             v.setPadding(v.getPaddingLeft(), statusBarHeight, v.getPaddingRight(), v.getPaddingBottom());
             float density = getResources().getDisplayMetrics().density;
             int clearance = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + Math.round(84 * density);
+            clearance = Math.max(clearance, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
             View list = binding.rvCourseList;
             list.setPadding(list.getPaddingLeft(), 0, list.getPaddingRight(), clearance + Math.round(88 * density));
             android.view.ViewGroup.MarginLayoutParams fab = (android.view.ViewGroup.MarginLayoutParams)
@@ -90,9 +94,7 @@ public class CourseManagementFragment extends Fragment {
                 if (position == RecyclerView.NO_POSITION) return;
                 Course course = adapter.getCourseAt(position);
                 viewModel.deleteCourse(course);
-                com.google.android.material.snackbar.Snackbar.make(binding.getRoot(),
-                        "已删除 " + course.getName(), com.google.android.material.snackbar.Snackbar.LENGTH_LONG)
-                        .setAction("撤销", v -> viewModel.restore(course)).show();
+                showUndo(course);
             }
         }).attachToRecyclerView(binding.rvCourseList);
 
@@ -118,6 +120,21 @@ public class CourseManagementFragment extends Fragment {
                 adapter.setTotalWeeks(semester.getTotalWeeks());
             }
         });
+    }
+
+    private void showUndo(Course course) {
+        // The glass bar is drawn above the fragment. The FAB already clears both bar modes.
+        Snackbar undo = Snackbar.make(binding.getRoot(), getString(R.string.course_deleted, course.getName()), 5000)
+                .setAnchorView(binding.fabAddCourse)
+                .setBackgroundTint(requireContext().getColor(R.color.text_primary))
+                .setTextColor(requireContext().getColor(R.color.surface_light))
+                .setActionTextColor(requireContext().getColor(R.color.undo_action))
+                .setAction(R.string.undo_delete, v -> viewModel.restore(course))
+                .setTextMaxLines(2);
+        undo.setAnchorViewLayoutListenerEnabled(true);
+        TextView message = undo.getView().findViewById(com.google.android.material.R.id.snackbar_text);
+        message.setEllipsize(TextUtils.TruncateAt.END);
+        undo.show();
     }
 
     @Override

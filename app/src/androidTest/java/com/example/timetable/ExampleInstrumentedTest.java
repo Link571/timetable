@@ -46,6 +46,50 @@ public class ExampleInstrumentedTest {
             db.close();
         }
     }
+    @Test public void threeWidgetPeriodsFilterActualTeachingWeek() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        var db = com.example.timetable.data.database.AppDatabase.getInstance(context);
+        org.junit.Assume.assumeTrue(db.semesterDao().getAllSemestersSync().isEmpty());
+        var term = new com.example.timetable.data.model.Semester();
+        term.setName("Widget test");
+        term.setTotalWeeks(2);
+        term.setStartDate(com.example.timetable.util.DateUtils.getNearestMonday(System.currentTimeMillis()));
+        term.setActive(true);
+        int id = (int) db.semesterDao().insert(term);
+        try {
+            int today = (java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
+            for (int day = 1; day <= 7; day++) {
+                var course = new com.example.timetable.data.model.Course();
+                course.setSemesterId(id);
+                course.setName("Day " + day);
+                course.setClassroom("Room");
+                course.setStartPeriod(1);
+                course.setDayOfWeek(day);
+                course.setWeekPattern(java.util.Collections.singletonList(1));
+                db.courseDao().insert(course);
+            }
+            for (var period : com.example.timetable.ui.widget.TimetableWidgetProvider.Period.values()) {
+                var factory = new com.example.timetable.ui.widget.WidgetRemoteViewsFactory(context,
+                        new android.content.Intent().putExtra("period", period.name()));
+                factory.onDataSetChanged();
+                int expected = period.name().equals("WEEK") ? 7
+                        : period.name().equals("TOMORROW") && today == 7 ? 0 : 1;
+                assertEquals(expected, factory.getCount());
+                if (expected > 0) {
+                    var row = factory.getViewAt(0);
+                    InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
+                        android.widget.TextView title = row.apply(context, new android.widget.FrameLayout(context))
+                                .findViewById(R.id.tv_course_name);
+                        assertEquals("Day " + (expected == 7 ? 1 : period.name().equals("TODAY") ? today : today + 1),
+                                title.getText().toString());
+                    });
+                }
+            }
+        } finally {
+            db.semesterDao().deleteById(id);
+        }
+    }
+
     @Test public void widgetLayoutsInflateWithRemoteViews() {
         android.app.Instrumentation runner = InstrumentationRegistry.getInstrumentation();
         Context context = runner.getTargetContext();

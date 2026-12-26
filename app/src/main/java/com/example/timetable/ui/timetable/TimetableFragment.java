@@ -1,5 +1,6 @@
 package com.example.timetable.ui.timetable;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.TypedValue;
@@ -48,6 +49,7 @@ public class TimetableFragment extends Fragment {
                 case "afternoon_count":
                 case "evening_count":
                 case "period_times":
+                case PreferenceUtils.OFF_WEEK:
                     // 节次数或节次时间变更 → 重建课表网格
                     viewModel.refreshGrid();
                     break;
@@ -90,7 +92,7 @@ public class TimetableFragment extends Fragment {
             if (total < 1) return;
             String[] weeks = new String[total];
             for (int i = 0; i < total; i++) weeks[i] = "第 " + (i + 1) + " 周";
-            new android.app.AlertDialog.Builder(requireContext()).setTitle("跳转周次")
+            new MaterialAlertDialogBuilder(requireContext()).setTitle("跳转周次")
                     .setSingleChoiceItems(weeks, viewModel.getCurrentWeek().getValue() - 1, (dialog, index) -> {
                         viewModel.selectWeek(index + 1);
                         dialog.dismiss();
@@ -319,7 +321,7 @@ public class TimetableFragment extends Fragment {
             if (day == 0 || course == null) edit(course, day, period);
             else CourseSlotDialogFragment.newInstance(day, period, week).show(getParentFragmentManager(), "CourseSlotDialog");
         });
-        adapter.render(binding, viewModel.getGridData().getValue(), viewModel.getHeaderDates().getValue(), viewModel.today(), days);
+        adapter.render(binding, viewModel.getGridData().getValue(), viewModel.getHeaderDates().getValue(), viewModel.today(), days, week);
     }
 
     private long lastDate;

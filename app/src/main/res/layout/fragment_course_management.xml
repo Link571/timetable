@@ -10,7 +10,7 @@
         android:orientation="vertical">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
             android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="14dp" android:paddingBottom="14dp" android:gravity="center_vertical">
-            <TextView style="@style/CourseHeading" android:textSize="27sp" android:text="@string/title_courses" />
+            <TextView style="@style/CourseHeading" android:textSize="25sp" android:text="@string/title_courses" />
             <TextView android:id="@+id/course_count" style="@style/CourseBadge" android:layout_marginStart="12dp" />
         </LinearLayout>
         <EditText android:id="@+id/search" android:layout_width="match_parent"

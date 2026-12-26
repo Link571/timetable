@@ -11,8 +11,8 @@ android {
         applicationId = "com.example.timetable"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "v2.1.1"
+        versionCode = 7
+        versionName = "v2.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {

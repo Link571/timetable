@@ -1,0 +1,39 @@
+<resources>
+    <string name="off_week_title">显示非本周课程</string>
+    <string name="off_week_help">在空闲时段淡显其他周的课，不计入本周课程和提醒</string>
+    <string name="off_week_badge">非本周</string>
+    <string name="off_week_course">%s（非本周）</string>
+    <string name="widget_tomorrow">明日课程</string>
+    <string name="widget_tomorrow_empty">明天没有课程</string>
+    <string name="widget_week">本周课表</string>
+    <string name="widget_week_empty">本周没有课程</string>
+    <string name="widget_today_hint">查看今天的上课时间和地点</string>
+    <string name="widget_tomorrow_hint">提前查看明天的课程安排</string>
+    <string name="widget_week_hint">按星期和节次列出本周全部课程</string>
+    <string name="widget_guide">点选一款添加到桌面，可同时添加多款。小组件跟随应用的深浅色模式，支持拖动边框调整大小。</string>
+    <string name="widget_manual">请长按桌面空白处，打开「小组件」，搜索「课程表」后拖到桌面。</string>
+    <string name="font_title">字体</string>
+    <string name="font_size">字号</string>
+    <string name="font_system">系统</string>
+    <string name="font_serif">衬线</string>
+    <string name="font_mono">等宽</string>
+    <string name="font_medium">中粗</string>
+    <string name="font_sample">高等数学</string>
+    <string name="font_sample_time">周一 · 08:00–09:40 · A203</string>
+    <string name="font_percent">%d%%</string>
+    <string name="font_help">100% 为系统字号。字体由设备提供，部分中文字符可能使用系统字体。</string>
+    <string name="font_reset">恢复默认</string>
+    <string name="font_apply">应用</string>
+    <style name="AppFont1">
+        <item name="android:fontFamily">serif</item>
+        <item name="fontFamily">serif</item>
+    </style>
+    <style name="AppFont2">
+        <item name="android:fontFamily">monospace</item>
+        <item name="fontFamily">monospace</item>
+    </style>
+    <style name="AppFont3">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="fontFamily">sans-serif-medium</item>
+    </style>
+</resources>

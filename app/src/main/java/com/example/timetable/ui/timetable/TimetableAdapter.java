@@ -48,6 +48,16 @@ final class TimetableAdapter {
         return v;
     }
 
+    // Preserve a two-line date/time label even with seven columns and a wider font.
+    private void fitLabel(TextView label, int width, int height) {
+        float longest = 1f;
+        for (String line : label.getText().toString().split("\n")) {
+            longest = Math.max(longest, label.getPaint().measureText(line));
+        }
+        float ratio = Math.min((width - dp(3)) / longest, (height - dp(4)) / (2f * label.getLineHeight()));
+        if (ratio < 1f) label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, label.getTextSize() * ratio);
+    }
+
     private GradientDrawable tile(int color, boolean selected) {
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(color);
@@ -63,7 +73,7 @@ final class TimetableAdapter {
         grid.addView(v, lp);
     }
 
-    void render(FragmentTimetableBinding b, List<GridItem> rows, String[] dates, int today, int days) {
+    void render(FragmentTimetableBinding b, List<GridItem> rows, String[] dates, int today, int days, int week) {
         int width = b.weekViewport.getWidth();
         if (width == 0 || rows == null) return;
         // Share the same pixel boundaries between the header and cells, including rounding.
@@ -83,8 +93,9 @@ final class TimetableAdapter {
             TextView header = label((d == today ? "今天" : WeekPatternUtils.getDayName(d)) + "\n" + date, wide ? 16 : cell < dp(48) ? 11 : 13, text);
             if (d == today) {
                 header.setBackground(tile(ColorUtils.blendARGB(surface, accent, .19f), false));
-                header.setTypeface(null, Typeface.BOLD);
+                header.setTypeface(header.getTypeface(), Typeface.BOLD);
             }
+            fitLabel(header, edges[d] - edges[d - 1], dp(52));
             b.headerRow.addView(header, edges[d] - edges[d - 1], -1);
         }
         String[] times = PreferenceUtils.getPeriodTimes(context);
@@ -102,7 +113,9 @@ final class TimetableAdapter {
                 continue;
             }
             String time = row.period <= times.length ? times[row.period - 1].split("-")[0] : "";
-            place(b.grid, label(row.period + "\n" + time, wide ? 14 : 11, secondary), 0, y, axis, height);
+            TextView periodLabel = label(row.period + "\n" + time, wide ? 14 : 11, secondary);
+            fitLabel(periodLabel, axis - dp(3), height);
+            place(b.grid, periodLabel, 0, y, axis, height);
             for (int d = 1; d <= days; d++) {
                 if (occupiedUntil[d] > i) continue;
                 List<Course> courses = row.at(d);
@@ -118,12 +131,21 @@ final class TimetableAdapter {
                     v.setBackground(tile(d == today ? ColorUtils.blendARGB(surface, accent, .06f) : surface, false));
                     v.setContentDescription(WeekPatternUtils.getDayName(d) + "第" + row.period + "节，添加课程");
                 } else {
-                    boolean live = d == today && TimetableViewModel.inProgress(first, times, minute);
-                    v.setBackground(tile(ColorUtils.blendARGB(surface, first.getColor(), .24f), live));
+                    boolean active = WeekPatternUtils.isActiveInWeek(first.getWeekPattern(), week);
+                    boolean live = active && d == today && TimetableViewModel.inProgress(first, times, minute);
+                    v.setBackground(tile(ColorUtils.blendARGB(surface, first.getColor(), active ? .24f : .07f), live));
                     String room = courses.size() > 1 ? "共 " + courses.size() + " 门" : first.getClassroom();
-                    SpannableString caption = new SpannableString(first.getName() + "\n" + room);
-                    caption.setSpan(new StyleSpan(Typeface.BOLD), 0, first.getName().length(), 0);
-                    caption.setSpan(new RelativeSizeSpan(.91f), first.getName().length()+1, caption.length(), 0);
+                    String title = active ? first.getName() : context.getString(R.string.off_week_badge);
+                    String detail = active ? room : first.getName();
+                    SpannableString caption = new SpannableString(title + "\n" + detail);
+                    if (active) {
+                        caption.setSpan(new StyleSpan(Typeface.BOLD), 0, title.length(), 0);
+                    } else {
+                        float scale = (edges[d] - edges[d - 1] - dp(9)) / v.getPaint().measureText(title);
+                        caption.setSpan(new RelativeSizeSpan(Math.max(.5f, Math.min(.9f, scale))), 0, title.length(), 0);
+                        v.setTextColor(secondary);
+                    }
+                    caption.setSpan(new RelativeSizeSpan(.91f), title.length() + 1, caption.length(), 0);
                     v.setLineSpacing(dp(2), 1f);
                     v.setText(caption);
                     if (courses.size() == 1) v.setOnLongClickListener(view -> {

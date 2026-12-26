@@ -2,6 +2,7 @@ package com.example.timetable.util;
 
 import android.content.Context;
 
+import com.example.timetable.data.model.Course;
 import com.example.timetable.data.model.Semester;
 
 import java.util.ArrayList;
@@ -35,6 +36,18 @@ public class WeekPatternUtils {
                 break;
         }
         return result;
+    }
+
+    /** Active courses always win a shared slot, irrespective of database order. */
+    public static void addToSlot(List<Course> slot,
+                                 Course course, int week, boolean showOffWeek) {
+        boolean active = isActiveInWeek(course.getWeekPattern(), week);
+        if (!active && !showOffWeek) return;
+        if (!slot.isEmpty() && active != isActiveInWeek(slot.get(0).getWeekPattern(), week)) {
+            if (!active) return;
+            slot.clear();
+        }
+        slot.add(course);
     }
 
     public static boolean isActiveInWeek(List<Integer> weekPattern, int currentWeek) {

@@ -1,0 +1,42 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:visibility="gone">
+    <LinearLayout style="@style/SettingsCardContent" android:background="@drawable/course_pill"
+        android:layout_marginBottom="16dp" android:gravity="center_horizontal" android:padding="24dp">
+        <TextView android:id="@+id/sample" style="@style/CourseHeading" android:text="@string/font_sample" />
+        <TextView android:id="@+id/sample_time" style="@style/SemesterHint"
+            android:text="@string/font_sample_time" android:gravity="center" />
+    </LinearLayout>
+    <LinearLayout style="@style/SettingsCardContent" android:background="@drawable/course_surface">
+        <TextView style="@style/ThemeLabel" android:text="@string/font_title" />
+        <RadioGroup android:id="@+id/family" style="@style/ThemeOptions">
+            <RadioButton android:id="@+id/font_0" style="@style/ThemeOption"
+                android:text="@string/font_system" android:textSize="14sp" />
+            <RadioButton android:id="@+id/font_1" style="@style/ThemeOption"
+                android:text="@string/font_serif" android:textSize="14sp" />
+            <RadioButton android:id="@+id/font_2" style="@style/ThemeOption"
+                android:text="@string/font_mono" android:textSize="14sp" />
+            <RadioButton android:id="@+id/font_3" style="@style/ThemeOption"
+                android:text="@string/font_medium" android:textSize="14sp" />
+        </RadioGroup>
+        <LinearLayout style="@style/SettingsRow">
+            <TextView style="@style/ThemeLabel" android:layout_width="0dp" android:layout_weight="1"
+                android:text="@string/font_size" />
+            <TextView android:id="@+id/percent" style="@style/CourseBadge" />
+        </LinearLayout>
+        <com.google.android.material.slider.Slider android:id="@+id/size_slider"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:contentDescription="@string/font_size" android:saveEnabled="false"
+            android:valueFrom="85" android:valueTo="125" android:stepSize="5" />
+        <TextView style="@style/SemesterHint" android:text="@string/font_help" />
+        <LinearLayout style="@style/SettingsRow" android:layout_marginTop="16dp">
+            <com.google.android.material.button.MaterialButton android:id="@+id/reset"
+                style="@style/Widget.Material3.Button.TextButton" android:layout_weight="1"
+                android:layout_width="0dp" android:layout_height="wrap_content" android:text="@string/font_reset" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/apply_font"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+                app:cornerRadius="18dp" android:text="@string/font_apply" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

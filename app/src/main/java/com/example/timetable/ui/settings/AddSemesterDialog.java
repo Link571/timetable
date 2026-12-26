@@ -1,150 +1,145 @@
 package com.example.timetable.ui.settings;
 
-import android.app.AlertDialog;
-import android.app.DatePickerDialog;
-import android.app.Dialog;
 import android.os.Bundle;
-import android.widget.Button;
-import android.widget.EditText;
-import com.example.timetable.util.PreferenceUtils;
-import android.widget.LinearLayout;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.timetable.R;
 import com.example.timetable.data.model.Semester;
+import com.example.timetable.databinding.DialogSemesterBinding;
 import com.example.timetable.util.DateUtils;
+import com.example.timetable.util.PreferenceUtils;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-import java.util.Calendar;
-
-/** Keep first-run setup inside the originating tab, outside the navigation back stack. */
-public class AddSemesterDialog extends DialogFragment {
+/** Shared semester form, hosted by whichever tab opened it. */
+public class AddSemesterDialog extends SemesterDialog {
     private static final String TAG = "addSemester";
+    private static final String DATE_PICKER = "semesterDate";
+    private DialogSemesterBinding binding;
     private long startDate;
     private int[] counts;
     private String[] times;
-    private EditText inputName;
-    private EditText inputWeeks;
 
     public static void show(Fragment owner) {
-        if (owner.getChildFragmentManager().findFragmentByTag(TAG) == null) {
-            new AddSemesterDialog().show(owner.getChildFragmentManager(), TAG);
-        }
+        edit(owner, null);
     }
 
-    @Override
-    public void onSaveInstanceState(@NonNull Bundle state) {
+    static void edit(Fragment owner, @Nullable Semester term) {
+        if (owner.getChildFragmentManager().findFragmentByTag(TAG) != null) return;
+        AddSemesterDialog form = new AddSemesterDialog();
+        Bundle args = new Bundle();
+        if (term != null) {
+            args.putInt("id", term.getId());
+            args.putString("name", term.getName());
+            args.putLong("date", term.getStartDate());
+            args.putInt("weeks", term.getTotalWeeks());
+            args.putBoolean("active", term.isActive());
+        }
+        form.setArguments(args);
+        form.show(owner.getChildFragmentManager(), TAG);
+    }
+
+    @Override public void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
         state.putLong("date", startDate);
         state.putIntArray("counts", counts);
         state.putStringArray("times", times);
-        state.putString("name", inputName.getText().toString());
-        state.putString("weeks", inputWeeks.getText().toString());
     }
 
-    @NonNull
-    @Override
-    public Dialog onCreateDialog(@Nullable Bundle state) {
-        SettingsViewModel viewModel = new ViewModelProvider(this).get(SettingsViewModel.class);
-        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
-        builder.setTitle(R.string.add_semester);
-
-        LinearLayout container = new LinearLayout(requireContext());
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(32, 16, 32, 0);
-
-        inputName = new EditText(requireContext());
-        inputName.setHint(R.string.semester_name_hint);
-        container.addView(inputName);
-
-        inputWeeks = new EditText(requireContext());
-        inputWeeks.setHint(R.string.total_weeks_hint);
-        inputWeeks.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        container.addView(inputWeeks);
-
+    @Override public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup parent, Bundle state) {
+        binding = DialogSemesterBinding.inflate(inflater, parent, false);
+        Bundle args = requireArguments();
+        boolean editing = args.containsKey("id");
+        startDate = (state == null ? args : state).getLong("date",
+                DateUtils.getNearestMonday(System.currentTimeMillis()));
         counts = state == null ? new int[]{5, 5, 2} : state.getIntArray("counts");
         times = state == null ? PreferenceUtils.DEFAULT_PERIOD_TIMES.clone() : state.getStringArray("times");
-        Button periods = new Button(requireContext());
-        periods.setText(getString(R.string.semester_periods, times.length));
-        container.addView(periods);
-        getChildFragmentManager().setFragmentResultListener(CourseTimeSettingsDialog.RESULT, this, (key, result) -> {
-            counts = result.getIntArray("counts");
-            times = result.getStringArray("times");
-            periods.setText(getString(R.string.semester_periods, times.length));
-        });
-        periods.setOnClickListener(v -> CourseTimeSettingsDialog.forSemester(counts, times)
+        binding.termOptions.setClipToOutline(true);
+        binding.title.setText(editing ? R.string.edit_semester : R.string.add_semester);
+        binding.name.setText(args.getString("name", ""));
+        binding.weeks.setText(String.valueOf(args.getInt("weeks", 16)));
+        binding.divider.setVisibility(editing ? View.GONE : View.VISIBLE);
+        binding.periods.setVisibility(editing ? View.GONE : View.VISIBLE);
+        binding.date.setOnClickListener(v -> SemesterDateDialog.forDate(startDate)
+                .show(getChildFragmentManager(), DATE_PICKER));
+        binding.periods.setOnClickListener(v -> CourseTimeSettingsDialog.forSemester(counts, times)
                 .show(getChildFragmentManager(), "semesterTimes"));
-        builder.setView(container);
+        binding.cancel.setOnClickListener(v -> dismiss());
+        binding.getRoot().findViewById(android.R.id.button1).setOnClickListener(v -> save());
+        refreshSummary();
+        return binding.getRoot();
+    }
 
-        if (state != null) {
-            startDate = state.getLong("date");
-            inputName.setText(state.getString("name"));
-            inputWeeks.setText(state.getString("weeks"));
+    @Override public void onViewCreated(@NonNull View view, Bundle state) {
+        getChildFragmentManager().setFragmentResultListener(CourseTimeSettingsDialog.RESULT,
+                getViewLifecycleOwner(), (key, result) -> {
+                    counts = result.getIntArray("counts");
+                    times = result.getStringArray("times");
+                    refreshSummary();
+                });
+        getChildFragmentManager().setFragmentResultListener(SemesterDateDialog.RESULT,
+                getViewLifecycleOwner(), (key, result) -> {
+                    startDate = result.getLong("date");
+                    refreshSummary();
+                });
+    }
+
+    private void refreshSummary() {
+        binding.dateInfo.setText(DateUtils.formatMondayDate(startDate));
+        binding.periodsInfo.setText(getString(R.string.semester_period_summary, counts[0], counts[1], counts[2]));
+    }
+
+    private void save() {
+        String name = binding.name.getText().toString().trim();
+        if (name.isEmpty()) {
+            binding.name.setError(getString(R.string.semester_name_required));
+            binding.name.requestFocus();
+            return;
         }
-        builder.setNeutralButton(R.string.select_start_date, null);
-        builder.setPositiveButton(R.string.save, null);
-        builder.setNegativeButton(R.string.cancel, null);
+        String value = binding.weeks.getText().toString().trim();
+        int weeks;
+        try { weeks = value.isEmpty() ? 16 : Integer.parseInt(value); }
+        catch (NumberFormatException invalid) { weeks = 0; }
+        if (weeks < 1 || weeks > 52) {
+            binding.weeks.setError(getString(R.string.semester_week_range));
+            binding.weeks.requestFocus();
+            return;
+        }
+        Semester term = new Semester();
+        term.setName(name);
+        term.setStartDate(startDate);
+        term.setTotalWeeks(weeks);
+        term.setCurrentWeek(DateUtils.calculateCurrentWeek(startDate, weeks));
+        Bundle args = requireArguments();
+        term.setId(args.getInt("id"));
+        term.setActive(args.getBoolean("active"));
+        if (weeks < args.getInt("weeks")) {
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setMessage(getString(R.string.semester_shorten, weeks))
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.semester_continue, (d, w) -> persist(term)).show();
+        } else persist(term);
+    }
 
-        AlertDialog dialog = builder.create();
-        dialog.setOnShowListener(ignored -> {
-            if (startDate != 0) {
-                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setText(
-                        getString(R.string.start_date_prefix, DateUtils.formatMondayDate(startDate)));
-            }
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
-                String name = inputName.getText().toString().trim();
-                if (name.isEmpty()) {
-                    Toast.makeText(requireContext(), R.string.semester_name_required, Toast.LENGTH_SHORT).show();
-                    return;
-                }
-                int weeks;
-                String value = inputWeeks.getText().toString().trim();
-                try { weeks = value.isEmpty() ? 16 : Integer.parseInt(value); }
-                catch (NumberFormatException invalid) { weeks = 0; }
-                if (weeks < 1 || weeks > 52) {
-                    inputWeeks.setError("请输入 1 至 52 周");
-                    return;
-                }
+    private void persist(Semester term) {
+        SettingsViewModel model = new ViewModelProvider(this).get(SettingsViewModel.class);
+        boolean editing = requireArguments().containsKey("id");
+        if (editing) model.updateSemester(term);
+        else model.addSemester(term, counts, times);
+        Toast.makeText(requireContext(), getString(editing ? R.string.semester_updated : R.string.semester_added,
+                term.getName()), Toast.LENGTH_SHORT).show();
+        dismiss();
+    }
 
-                // 如果未选择日期，默认使用最近的周一作为起始日
-                if (startDate == 0) {
-                    startDate = DateUtils.getNearestMonday(System.currentTimeMillis());
-                }
-
-                Semester semester = new Semester();
-                semester.setName(name);
-                semester.setStartDate(startDate);
-                semester.setTotalWeeks(weeks);
-                // 使用 DateUtils 根据日期自动计算当前周次
-                semester.setCurrentWeek(DateUtils.calculateCurrentWeek(startDate, weeks));
-
-                viewModel.addSemester(semester, counts, times);
-                Toast.makeText(requireContext(), getString(R.string.semester_added, name), Toast.LENGTH_SHORT).show();
-                dismiss();
-            });
-
-            // 日期选择器：选中后自动对齐到最近的周一
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-                Calendar cal = Calendar.getInstance();
-                DatePickerDialog datePicker = new DatePickerDialog(requireContext(),
-                    (view, year, month, dayOfMonth) -> {
-                        Calendar c = Calendar.getInstance();
-                        c.set(year, month, dayOfMonth, 0, 0, 0);
-                        c.set(Calendar.MILLISECOND, 0);
-                        // 使用 DateUtils 对齐到最近的周一
-                        startDate = DateUtils.getNearestMonday(c.getTimeInMillis());
-                        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
-                            .setText(getString(R.string.start_date_prefix, DateUtils.formatMondayDate(startDate)));
-                    },
-                    cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH));
-                datePicker.show();
-            });
-        });
-        return dialog;
+    @Override public void onDestroyView() {
+        super.onDestroyView();
+        binding = null;
     }
 }

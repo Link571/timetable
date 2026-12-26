@@ -199,6 +199,34 @@ public class PreferenceUtils {
 
     // --- 显示模式 ---
 
+    public static final String OFF_WEEK = "show_off_week";
+    private static final String FONT = "font_family";
+    private static final String SIZE = "font_percent";
+    private static final String[] FAMILIES = {null, "serif", "monospace", "sans-serif-medium"};
+
+    public static boolean showOffWeek(Context context) {
+        return getPrefs(context).getBoolean(OFF_WEEK, false);
+    }
+
+    public static void setShowOffWeek(Context context, boolean show) {
+        getPrefs(context).edit().putBoolean(OFF_WEEK, show).apply();
+    }
+
+    public static int fontIndex(Context context) {
+        int index = getPrefs(context).getInt(FONT, 0);
+        return index >= 0 && index < FAMILIES.length ? index : 0;
+    }
+
+    public static String fontFamily(int index) { return FAMILIES[index]; }
+
+    public static int fontPercent(Context context) {
+        return getPrefs(context).getInt(SIZE, 100);
+    }
+
+    public static void saveFont(Context context, int index, int percent) {
+        getPrefs(context).edit().putInt(FONT, index).putInt(SIZE, percent).apply();
+    }
+
     public static int getWeekMode(Context context) {
         return getPrefs(context).getInt(KEY_WEEK_MODE, WEEK_MODE_NORMAL);
     }

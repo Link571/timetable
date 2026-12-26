@@ -1,7 +1,6 @@
 package com.example.timetable.ui.settings;
 
-import android.app.AlertDialog;
-import android.app.DatePickerDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
@@ -11,11 +10,12 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.graphics.drawable.GradientDrawable;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.RadioGroup;
 import com.example.timetable.MainActivity;
+import com.example.timetable.ui.widget.TimetableWidgetProvider;
+import com.example.timetable.ui.widget.TimetableWidgetProvider.Period;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -61,7 +61,8 @@ public class SettingsFragment extends Fragment {
         requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), detailBack);
         binding.settingsBack.setOnClickListener(v -> showPage(0));
         for (View entry : new View[]{binding.menuSemester, binding.menuWeek, binding.menuReminder,
-                binding.menuDisplay, binding.menuTheme, binding.menuAbout}) {
+                binding.menuDisplay, binding.menuTheme, binding.menuFont, binding.menuWidgets,
+                binding.menuTransfer, binding.menuAbout}) {
             entry.setOnClickListener(v -> {
                 menuScroll = binding.menuScroll.getScrollY();
                 showPage(v.getId());
@@ -92,6 +93,9 @@ public class SettingsFragment extends Fragment {
         binding.panelReminder.setVisibility(menuId == R.id.menu_reminder ? View.VISIBLE : View.GONE);
         binding.panelDisplay.setVisibility(menuId == R.id.menu_display ? View.VISIBLE : View.GONE);
         binding.panelTheme.setVisibility(menuId == R.id.menu_theme ? View.VISIBLE : View.GONE);
+        binding.panelFonts.getRoot().setVisibility(menuId == R.id.menu_font ? View.VISIBLE : View.GONE);
+        binding.panelWidgets.getRoot().setVisibility(menuId == R.id.menu_widgets ? View.VISIBLE : View.GONE);
+        binding.panelTransfer.getRoot().setVisibility(menuId == R.id.menu_transfer ? View.VISIBLE : View.GONE);
         binding.panelAbout.setVisibility(menuId == R.id.menu_about ? View.VISIBLE : View.GONE);
         if (detail) {
             TextView entry = binding.settingsMenu.findViewById(menuId);
@@ -112,6 +116,10 @@ public class SettingsFragment extends Fragment {
         NavDestination current = NavHostFragment.findNavController(this).getCurrentDestination();
         if (current != null && current.getId() == R.id.navigation_notifications) {
             state.putInt("settings_page", selectedMenu);
+        }
+        if (binding != null && selectedMenu == R.id.menu_font) {
+            state.putInt("font_choice", fontChoice());
+            state.putInt("font_size", (int) binding.panelFonts.sizeSlider.getValue());
         }
         state.putInt("settings_scroll", selectedMenu == 0 && binding != null
                 ? binding.menuScroll.getScrollY() : menuScroll);
@@ -170,16 +178,18 @@ public class SettingsFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(SettingsViewModel.class);
 
         setupMenu(savedInstanceState);
-        binding.menuTransfer.setOnClickListener(v -> new AlertDialog.Builder(requireContext())
-                .setTitle("学期数据 · 复制和导入会切换至新学期")
-                .setItems(new String[]{"复制当前学期", "导出当前学期及课程（JSON）", "从 JSON 新建学期"}, (dialog, choice) -> {
-                    if (choice == 0) transfer(0, null);
-                    else if (choice == 1) exportFile.launch("timetable.json");
-                    else importFile.launch(new String[]{"application/json", "text/plain"});
-                }).show());
+        binding.panelTransfer.transferActions.setClipToOutline(true);
+        binding.panelTransfer.actionCopy.setOnClickListener(v -> transfer(0, null));
+        binding.panelTransfer.actionExport.setOnClickListener(v -> exportFile.launch("timetable.json"));
+        binding.panelTransfer.actionImport.setOnClickListener(v ->
+                importFile.launch(new String[]{"application/json", "text/plain"}));
         setupReminderSettings();
         setupThemeColorPicker();
         setupWeekModeToggle();
+        setupFonts(savedInstanceState);
+        binding.panelWidgets.pinToday.setOnClickListener(v -> pinWidget(Period.TODAY));
+        binding.panelWidgets.pinTomorrow.setOnClickListener(v -> pinWidget(Period.TOMORROW));
+        binding.panelWidgets.pinWeek.setOnClickListener(v -> pinWidget(Period.WEEK));
 
         // 动态设置版本号
         binding.tvAppVersion.setText(getString(R.string.app_version, BuildConfig.VERSION_NAME));
@@ -195,6 +205,17 @@ public class SettingsFragment extends Fragment {
         binding.btnAddSemester.setOnClickListener(v -> AddSemesterDialog.show(this));
 
         viewModel.getActiveSemester().observe(getViewLifecycleOwner(), semester -> {
+            var panel = binding.panelTransfer;
+            panel.term.setText(semester == null ? getString(R.string.transfer_empty) : semester.getName());
+            panel.termInfo.setVisibility(semester == null ? View.GONE : View.VISIBLE);
+            if (semester != null) {
+                panel.termInfo.setText(getString(R.string.semester_info,
+                        DateUtils.formatMondayDate(semester.getStartDate()), semester.getTotalWeeks()));
+            }
+            for (View action : new View[]{panel.actionCopy, panel.actionExport}) {
+                action.setEnabled(semester != null);
+                action.setAlpha(semester == null ? .45f : 1f);
+            }
             binding.btnWeekMinus.setEnabled(semester != null);
             binding.btnWeekPlus.setEnabled(semester != null);
             if (semester != null) {
@@ -224,7 +245,7 @@ public class SettingsFragment extends Fragment {
                 if (!current) viewModel.activateSemester(semester.getId());
             });
             item.btnEditSemester.setContentDescription(getString(R.string.edit_named_semester, name));
-            item.btnEditSemester.setOnClickListener(v -> showEditSemesterDialog(semester));
+            item.btnEditSemester.setOnClickListener(v -> AddSemesterDialog.edit(this, semester));
             item.btnDeleteSemester.setContentDescription(getString(R.string.delete_named_semester, name));
             item.btnDeleteSemester.setOnClickListener(v -> showDeleteSemesterDialog(semester));
             binding.semesterList.addView(item.getRoot());
@@ -263,7 +284,7 @@ public class SettingsFragment extends Fragment {
 
     private void setupWeekStepper(Semester semester) {
         int autoWeek = DateUtils.calculateCurrentWeek(semester.getStartDate(), semester.getTotalWeeks());
-        binding.tvWeekDisplay.setText("第" + autoWeek + "周");
+        binding.tvWeekDisplay.setText(getString(R.string.week_display, autoWeek));
         binding.btnWeekMinus.setOnClickListener(v -> calibrate(semester, autoWeek - 1));
         binding.btnWeekPlus.setOnClickListener(v -> calibrate(semester, autoWeek + 1));
         binding.tvAutoWeek.setText(getString(R.string.auto_week_hint, autoWeek));
@@ -274,7 +295,7 @@ public class SettingsFragment extends Fragment {
         Calendar monday = Calendar.getInstance();
         monday.setTimeInMillis(DateUtils.getNearestMonday(System.currentTimeMillis()));
         monday.add(Calendar.DATE, (1 - week) * 7);
-        new AlertDialog.Builder(requireContext()).setTitle("校准第" + week + "周")
+        new MaterialAlertDialogBuilder(requireContext()).setTitle("校准第" + week + "周")
                 .setMessage("开学日期将调整为 " + DateUtils.formatMondayDate(monday.getTimeInMillis()) + "，课程提醒同步更新。")
                 .setNegativeButton("取消", null).setPositiveButton("确定", (d, w) -> {
                     semester.setCurrentWeek(week);
@@ -363,6 +384,7 @@ public class SettingsFragment extends Fragment {
             int index = buttons.indexOfChild(buttons.findViewById(id));
             if (index < 0 || index == PreferenceUtils.appearance(requireContext(), key)) return;
             PreferenceUtils.setAppearance(requireContext(), key, index);
+            if (PreferenceUtils.MODE.equals(key)) TimetableWidgetProvider.refreshAll(requireContext());
             ((MainActivity) requireActivity()).applyAppearance();
         });
     }
@@ -420,7 +442,61 @@ public class SettingsFragment extends Fragment {
         }
     }
 
+    private void pinWidget(Period period) {
+        if (!period.pin(requireContext())) {
+            new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.widget_name)
+                    .setMessage(R.string.widget_manual).setPositiveButton(android.R.string.ok, null).show();
+        }
+    }
+
+    private int fontChoice() {
+        RadioGroup family = binding.panelFonts.family;
+        return family.indexOfChild(family.findViewById(family.getCheckedRadioButtonId()));
+    }
+
+    private void setupFonts(Bundle state) {
+        var fonts = binding.panelFonts;
+        int index = PreferenceUtils.fontIndex(requireContext());
+        int size = PreferenceUtils.fontPercent(requireContext());
+        if (state != null && selectedMenu == R.id.menu_font) {
+            index = state.getInt("font_choice", index);
+            size = state.getInt("font_size", size);
+        }
+        fonts.family.check(fonts.family.getChildAt(index).getId());
+        fonts.sizeSlider.setValue(size);
+        fonts.sizeSlider.setLabelFormatter(value -> getString(R.string.font_percent, (int) value));
+        fonts.family.setOnCheckedChangeListener((group, id) -> previewFont());
+        fonts.sizeSlider.addOnChangeListener((slider, value, user) -> previewFont());
+        fonts.reset.setOnClickListener(v -> {
+            fonts.family.check(R.id.font_0);
+            fonts.sizeSlider.setValue(100);
+        });
+        fonts.applyFont.setOnClickListener(v -> {
+            PreferenceUtils.saveFont(requireContext(), fontChoice(), (int) fonts.sizeSlider.getValue());
+            requireActivity().recreate();
+        });
+        previewFont();
+    }
+
+    private void previewFont() {
+        var fonts = binding.panelFonts;
+        int size = (int) fonts.sizeSlider.getValue();
+        int current = PreferenceUtils.fontPercent(requireContext());
+        int index = fontChoice();
+        if (index < 0) return;
+        String family = PreferenceUtils.fontFamily(index);
+        fonts.percent.setText(getString(R.string.font_percent, size));
+        fonts.sample.setTypeface(android.graphics.Typeface.create(family, android.graphics.Typeface.BOLD));
+        fonts.sampleTime.setTypeface(android.graphics.Typeface.create(family, android.graphics.Typeface.NORMAL));
+        fonts.sample.setTextSize(21f * size / current);
+        fonts.sampleTime.setTextSize(15f * size / current);
+        fonts.applyFont.setEnabled(size != current || index != PreferenceUtils.fontIndex(requireContext()));
+    }
+
     private void setupWeekModeToggle() {
+        binding.switchOffWeek.setChecked(PreferenceUtils.showOffWeek(requireContext()));
+        binding.switchOffWeek.setOnCheckedChangeListener((button, checked) ->
+                PreferenceUtils.setShowOffWeek(requireContext(), checked));
         boolean isWeekend = PreferenceUtils.getWeekMode(requireContext()) == PreferenceUtils.WEEK_MODE_WEEKEND;
         binding.switchWeekendMode.setChecked(isWeekend);
         binding.switchWeekendMode.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -431,7 +507,7 @@ public class SettingsFragment extends Fragment {
     }
 
     private void showDeleteSemesterDialog(Semester selected) {
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.settings_delete)
             .setMessage(getString(R.string.confirm_delete_semester, selected.getName()))
             .setPositiveButton(R.string.confirm_delete, (dialog, which) -> {
@@ -440,100 +516,6 @@ public class SettingsFragment extends Fragment {
             })
             .setNegativeButton("取消", null)
             .show();
-    }
-
-    /**
-     * 编辑学期对话框：修改已有学期的名称、起始日期、总周数
-     */
-    private void showEditSemesterDialog(Semester selected) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
-        builder.setTitle(R.string.edit_semester);
-
-        LinearLayout container = new LinearLayout(requireContext());
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(32, 16, 32, 0);
-
-        final EditText inputName = new EditText(requireContext());
-        inputName.setText(selected.getName());
-        container.addView(inputName);
-
-        final EditText inputWeeks = new EditText(requireContext());
-        inputWeeks.setHint("总教学周数");
-        inputWeeks.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        inputWeeks.setText(String.valueOf(selected.getTotalWeeks()));
-        container.addView(inputWeeks);
-
-        builder.setView(container);
-
-        // 使用数组包装以支持闭包内修改
-        final long[] editedDate = {selected.getStartDate()};
-
-        builder.setNeutralButton(getString(R.string.start_date_prefix, DateUtils.formatMondayDate(editedDate[0])), (d, w) -> {});
-
-        builder.setPositiveButton(R.string.save, null);
-        builder.setNegativeButton(R.string.cancel, null);
-
-        AlertDialog dialog = builder.create();
-        dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
-            String name = inputName.getText().toString().trim();
-            if (name.isEmpty()) {
-                Toast.makeText(requireContext(), R.string.semester_name_required, Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            int weeks;
-            String value = inputWeeks.getText().toString().trim();
-            try { weeks = value.isEmpty() ? 16 : Integer.parseInt(value); }
-            catch (NumberFormatException invalid) { weeks = 0; }
-            if (weeks < 1 || weeks > 52) {
-                inputWeeks.setError("请输入 1 至 52 周");
-                return;
-            }
-
-            // 根据新起始日期，使用 DateUtils 重新计算当前周次
-            int autoWeek = DateUtils.calculateCurrentWeek(editedDate[0], weeks);
-
-            if (weeks < selected.getTotalWeeks()) {
-                final int confirmedWeeks = weeks;
-                new AlertDialog.Builder(requireContext()).setMessage("超出第 " + weeks + " 周的课程记录将保留，但不再提醒。")
-                        .setNegativeButton("返回", null).setPositiveButton("继续", (d,w) -> {
-                            selected.setName(name);
-                            selected.setStartDate(editedDate[0]);
-                            selected.setTotalWeeks(confirmedWeeks);
-                            selected.setCurrentWeek(autoWeek);
-                            viewModel.updateSemester(selected);
-                            dialog.dismiss();
-                        }).show();
-                return;
-            }
-            selected.setName(name);
-            selected.setStartDate(editedDate[0]);
-            selected.setTotalWeeks(weeks);
-            selected.setCurrentWeek(autoWeek);
-
-            viewModel.updateSemester(selected);
-            Toast.makeText(requireContext(), getString(R.string.semester_updated, name), Toast.LENGTH_SHORT).show();
-            dialog.dismiss();
-        });
-
-        // 日期选择器：选中后自动对齐到最近的周一
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> {
-            Calendar cal = Calendar.getInstance();
-            cal.setTimeInMillis(editedDate[0]);
-            DatePickerDialog datePicker = new DatePickerDialog(requireContext(),
-                (view, year, month, dayOfMonth) -> {
-                    Calendar c = Calendar.getInstance();
-                    c.set(year, month, dayOfMonth, 0, 0, 0);
-                    c.set(Calendar.MILLISECOND, 0);
-                    // 使用 DateUtils 对齐到最近的周一
-                    editedDate[0] = DateUtils.getNearestMonday(c.getTimeInMillis());
-                    dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
-                        .setText(getString(R.string.start_date_prefix, DateUtils.formatMondayDate(editedDate[0])));
-                },
-                cal.get(Calendar.YEAR), cal.get(Calendar.MONTH), cal.get(Calendar.DAY_OF_MONTH));
-            datePicker.show();
-        });
     }
 
     @Override

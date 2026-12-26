@@ -1,0 +1,46 @@
+<LinearLayout xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical" android:visibility="gone">
+    <LinearLayout android:id="@+id/pin_today" style="@style/SettingsRow"
+        android:padding="16dp" android:layout_marginBottom="12dp" android:focusable="true"
+        android:foreground="?attr/selectableItemBackground" android:background="@drawable/course_surface">
+        <ImageView style="@style/SemesterIcon" android:contentDescription="@null"
+            android:src="@drawable/ic_pref_time" />
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView style="@style/CourseHeading" android:text="@string/widget_today_title" />
+            <TextView style="@style/SemesterHint" android:text="@string/widget_today_hint" />
+        </LinearLayout>
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null"
+            android:layout_marginStart="6dp" android:src="@drawable/ic_add" app:tint="?attr/colorPrimary" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/pin_tomorrow" style="@style/SettingsRow"
+        android:padding="16dp" android:layout_marginBottom="12dp" android:focusable="true"
+        android:foreground="?attr/selectableItemBackground" android:background="@drawable/course_surface">
+        <ImageView style="@style/SemesterIcon" android:contentDescription="@null"
+            android:src="@drawable/ic_pref_semester" />
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView style="@style/CourseHeading" android:text="@string/widget_tomorrow" />
+            <TextView style="@style/SemesterHint" android:text="@string/widget_tomorrow_hint" />
+        </LinearLayout>
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null"
+            android:layout_marginStart="6dp" android:src="@drawable/ic_add" app:tint="?attr/colorPrimary" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/pin_week" style="@style/SettingsRow"
+        android:padding="16dp" android:layout_marginBottom="12dp" android:focusable="true"
+        android:foreground="?attr/selectableItemBackground" android:background="@drawable/course_surface">
+        <ImageView style="@style/SemesterIcon" android:contentDescription="@null"
+            android:src="@drawable/ic_pref_week" />
+        <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:orientation="vertical">
+            <TextView style="@style/CourseHeading" android:text="@string/widget_week" />
+            <TextView style="@style/SemesterHint" android:text="@string/widget_week_hint" />
+        </LinearLayout>
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null"
+            android:layout_marginStart="6dp" android:src="@drawable/ic_add" app:tint="?attr/colorPrimary" />
+    </LinearLayout>
+    <TextView style="@style/SemesterHint" android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp" android:text="@string/widget_guide" />
+</LinearLayout>

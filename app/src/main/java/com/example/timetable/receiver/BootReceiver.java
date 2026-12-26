@@ -24,6 +24,7 @@ public class BootReceiver extends BroadcastReceiver {
         AppExecutors.getInstance().diskIO().execute(() -> {
             try {
                 TimetableRepository.getInstance(context).handleAlarm(0L);
+                com.example.timetable.ui.widget.TimetableWidgetProvider.refreshAll(context);
             } finally {
                 result.finish();
             }

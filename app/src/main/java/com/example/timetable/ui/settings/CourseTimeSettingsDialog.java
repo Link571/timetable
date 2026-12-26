@@ -1,6 +1,7 @@
 package com.example.timetable.ui.settings;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import androidx.appcompat.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Context;
 import android.os.Bundle;
@@ -138,7 +139,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
             return;
         }
         if (times.length < PreferenceUtils.getTotalPeriodCount(requireContext())) {
-            new AlertDialog.Builder(requireContext()).setMessage("减少节次后，超出范围的课程将保留在课程列表中，暂停显示和提醒。")
+            new MaterialAlertDialogBuilder(requireContext()).setMessage("减少节次后，超出范围的课程将保留在课程列表中，暂停显示和提醒。")
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton("继续", (d,w) -> saveActive()).show();
         } else saveActive();
@@ -318,7 +319,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
             String reason = sectionEnd < times.length
                     ? getString(R.string.period_section_conflict, times[sectionEnd].split("-")[0])
                     : getString(R.string.period_overflow);
-            conflictDialog = new AlertDialog.Builder(requireContext()).setTitle(R.string.conflict_title)
+            conflictDialog = new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.conflict_title)
                     .setMessage(reason).setPositiveButton(R.string.manual_adjust_period, null).show();
             return;
         }
@@ -326,7 +327,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
         String message = getString(R.string.period_correction, index + 1, index + 2,
                 times[index + 1], proposal[index + 1], ScheduleRules.BREAK_MINUTES,
                 ScheduleRules.LESSON_MINUTES, proposal[sectionEnd - 1]);
-        conflictDialog = new AlertDialog.Builder(requireContext()).setTitle(R.string.conflict_title)
+        conflictDialog = new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.conflict_title)
                 .setMessage(message)
                 .setPositiveButton(R.string.auto_correct_period, (d, w) -> {
                     pending = -1;

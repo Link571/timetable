@@ -1,0 +1,65 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:background="@drawable/course_surface" android:backgroundTint="@color/settings_bg"
+    android:padding="14dp" android:orientation="vertical">
+    <TextView android:id="@+id/title" style="@style/CourseHeading" android:textSize="21sp"
+        android:layout_marginStart="6dp" android:layout_marginTop="4dp" android:layout_marginBottom="16dp" />
+    <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:scrollbars="none">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <LinearLayout style="@style/SettingsCardContent" android:background="@drawable/course_surface"
+                android:layout_marginBottom="12dp">
+                <com.google.android.material.textfield.TextInputLayout style="@style/CourseInput"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:hint="@string/semester_name_hint" app:placeholderText="@string/semester_example">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/name"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:inputType="text" android:imeOptions="actionNext" />
+                </com.google.android.material.textfield.TextInputLayout>
+                <com.google.android.material.textfield.TextInputLayout style="@style/CourseInput"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp" android:hint="@string/semester_weeks"
+                    app:suffixText="@string/semester_week_unit">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/weeks"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:inputType="number" android:selectAllOnFocus="true" android:imeOptions="actionDone" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:background="@drawable/course_surface"
+                android:id="@+id/term_options">
+                <LinearLayout android:id="@+id/date" style="@style/SemesterAction">
+                    <ImageView style="@style/SemesterIcon" android:contentDescription="@null" android:src="@drawable/ic_pref_semester" />
+                    <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                        android:layout_height="wrap_content" android:orientation="vertical">
+                        <TextView style="@style/CourseHeading" android:textSize="16sp" android:text="@string/semester_date" />
+                        <TextView android:id="@+id/date_info" style="@style/SemesterHint" />
+                    </LinearLayout>
+                    <ImageView android:layout_width="18dp" android:layout_height="18dp"
+                        android:importantForAccessibility="no" android:src="@drawable/ic_pref_next" />
+                </LinearLayout>
+                <View android:id="@+id/divider" style="@style/PreferenceDivider" />
+                <LinearLayout android:id="@+id/periods" style="@style/SemesterAction">
+                    <ImageView style="@style/SemesterIcon" android:contentDescription="@null" android:src="@drawable/ic_pref_time" />
+                    <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                        android:layout_height="wrap_content" android:orientation="vertical">
+                        <TextView style="@style/CourseHeading" android:textSize="16sp" android:text="@string/course_time_title" />
+                        <TextView android:id="@+id/periods_info" style="@style/SemesterHint" />
+                    </LinearLayout>
+                    <ImageView android:layout_width="18dp" android:layout_height="18dp"
+                        android:importantForAccessibility="no" android:src="@drawable/ic_pref_next" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </ScrollView>
+    <LinearLayout style="@style/SettingsRow" android:layout_marginTop="12dp">
+        <com.google.android.material.button.MaterialButton style="@style/Widget.Material3.Button.TextButton"
+            android:id="@+id/cancel" android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="52dp" android:text="@string/cancel" />
+        <com.google.android.material.button.MaterialButton android:id="@android:id/button1"
+            android:layout_width="0dp" android:layout_weight="2" android:layout_height="52dp"
+            android:text="@string/save" app:cornerRadius="18dp" />
+    </LinearLayout>
+</LinearLayout>

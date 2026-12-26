@@ -164,21 +164,15 @@ public class TimetableViewModel extends AndroidViewModel {
             items.add(GridItem.period(p));
         }
 
+        boolean showOffWeek = PreferenceUtils.showOffWeek(getApplication());
         for (Course course : allCourses) {
-            if (WeekPatternUtils.isActiveInWeek(course.getWeekPattern(), week)) {
-                int day = course.getDayOfWeek();
-                if (day >= 1 && day <= 7) {
-                    int startPeriod = course.getStartPeriod();
-                    int duration = course.getDuration();
-                    if (!com.example.timetable.util.ScheduleRules.validSpan(startPeriod, duration, totalPeriods)) continue;
-                    for (int offset = 0; offset < duration; offset++) {
-                        int period = startPeriod + offset;
-                        Integer idx = periodToIndex.get(period);
-                        if (idx != null && idx < items.size()) {
-                            items.get(idx).at(day).add(course);
-                        }
-                    }
-                }
+            int day = course.getDayOfWeek();
+            int start = course.getStartPeriod();
+            if (day < 1 || day > 7 || !com.example.timetable.util.ScheduleRules.validSpan(
+                    start, course.getDuration(), totalPeriods)) continue;
+            for (int offset = 0; offset < course.getDuration(); offset++) {
+                GridItem row = items.get(periodToIndex.get(start + offset));
+                WeekPatternUtils.addToSlot(row.at(day), course, week, showOffWeek);
             }
         }
 

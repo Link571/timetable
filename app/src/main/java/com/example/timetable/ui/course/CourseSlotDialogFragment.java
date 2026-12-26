@@ -1,5 +1,6 @@
 package com.example.timetable.ui.course;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.app.Dialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -17,6 +18,8 @@ import com.example.timetable.databinding.DialogCourseSlotBinding;
 import com.example.timetable.databinding.ItemSlotCourseBinding;
 import com.example.timetable.repository.TimetableRepository;
 import com.example.timetable.util.WeekPatternUtils;
+import com.example.timetable.util.PreferenceUtils;
+import com.example.timetable.util.ScheduleRules;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
@@ -89,6 +92,8 @@ public class CourseSlotDialogFragment extends BottomSheetDialogFragment {
 
         int week = requireArguments().getInt("week");
         android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        boolean showOffWeek = PreferenceUtils.showOffWeek(requireContext());
+        int limit = PreferenceUtils.getTotalPeriodCount(requireContext());
         executor.execute(() -> {
             Semester semester = repository.getActiveSemesterSync();
             if (semester == null) {
@@ -100,8 +105,9 @@ public class CourseSlotDialogFragment extends BottomSheetDialogFragment {
             List<Course> matched = new ArrayList<>();
             for (Course c : dayCourses) {
                 int endPeriod = c.getStartPeriod() + c.getDuration();
-                if (c.getWeekPattern().contains(week) && period >= c.getStartPeriod() && period < endPeriod) {
-                    matched.add(c);
+                if (period >= c.getStartPeriod() && period < endPeriod
+                        && ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), limit)) {
+                    WeekPatternUtils.addToSlot(matched, c, week, showOffWeek);
                 }
             }
 
@@ -140,7 +146,9 @@ public class CourseSlotDialogFragment extends BottomSheetDialogFragment {
             LayoutInflater.from(requireContext()), binding.containerCourses, false);
 
         itemBinding.vColorBar.setBackgroundColor(course.getColor());
-        itemBinding.tvCourseName.setText(course.getName());
+        boolean active = WeekPatternUtils.isActiveInWeek(course.getWeekPattern(), requireArguments().getInt("week"));
+        itemBinding.tvCourseName.setText(active ? course.getName() : getString(R.string.off_week_course, course.getName()));
+        itemBinding.changeOnce.setVisibility(active ? View.VISIBLE : View.GONE);
 
         StringBuilder info = new StringBuilder();
         if (course.getTeacher() != null && !course.getTeacher().isEmpty()) {
@@ -167,10 +175,10 @@ public class CourseSlotDialogFragment extends BottomSheetDialogFragment {
 
         itemBinding.changeOnce.setOnClickListener(v -> {
             int week = requireArguments().getInt("week");
-            new android.app.AlertDialog.Builder(requireContext()).setTitle(course.getName() + " · 第 " + week + " 周")
+            new MaterialAlertDialogBuilder(requireContext()).setTitle(course.getName() + " · 第 " + week + " 周")
                     .setItems(new String[]{"仅本周调课", "仅本周停课", "复制课程"}, (dialog, action) -> {
                         if (action == 1) {
-                            new android.app.AlertDialog.Builder(requireContext())
+                            new MaterialAlertDialogBuilder(requireContext())
                                     .setMessage("确认取消这一次上课和提醒？").setNegativeButton("返回", null)
                                     .setPositiveButton("停课", (d,w) -> {
                                         repository.skipWeek(course.getId(), week);

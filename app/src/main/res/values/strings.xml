@@ -22,14 +22,12 @@
     <string name="semester_management">学期管理</string>
     <string name="add_semester">添加新学期</string>
     <string name="edit_semester">编辑学期</string>
-    <string name="semester_name_hint">例如：2025-2026 第一学期</string>
-    <string name="total_weeks_hint">总教学周数（默认 16）</string>
+    <string name="semester_name_hint">学期名称</string>
+    <string name="semester_example">例如：2026–2027 第一学期</string>
     <string name="semester_name_required">请输入学期名称</string>
     <string name="semester_added">已添加 %s</string>
     <string name="semester_updated">已更新 %s</string>
     <string name="semester_deleted">已删除 %s</string>
-    <string name="select_start_date">选择起始日期</string>
-    <string name="start_date_prefix">起始：%s</string>
 
     <string name="current_week_title">当前周次</string>
     <string name="auto_week_hint">根据日期自动计算：第%d周</string>
@@ -76,7 +74,7 @@
     <string name="delete_course">删除课程</string>
     <string name="slot_empty">该时段暂无课程</string>
     <string name="slot_add_course">在此时段添加课程</string>
-    <string name="widget_name">课程表小部件</string>
+    <string name="widget_name">桌面小组件</string>
     <string name="prev_action">‹</string>
     <string name="today_action">今天</string>
     <string name="next_action">›</string>
@@ -86,7 +84,6 @@
     <string name="find_course">搜索课程、教师、教室或星期</string>
     <string name="no_results">没有符合条件的课程</string>
     <string name="one_time">调课 / 停课</string>
-    <string name="semester_periods">设置每节课时间（共 %1$d 节）</string>
     <string name="period_hint">默认每节课 %1$d 分钟，课间 %2$d 分钟。点击时间可修改。自动更正只调整当前时段，保留其他时段的开课时间。</string>
     <string name="period_start">第 %1$d 节开始时间</string>
     <string name="period_end">第 %1$d 节结束时间</string>
@@ -99,4 +96,9 @@
     <string name="manual_adjust_period">手动调整</string>
     <string name="auto_correct_period">自动更正</string>
     <string name="period_overflow">当天剩余时间不足，请提前上课时间或减少节次。后续节次未改动。</string>
+    <string name="widget_today_title">今日课程</string>
+    <string name="widget_today_empty">今天没有课程</string>
+    <string name="week_display">第%d周</string>
+    <string name="course_deleted">已删除「%s」</string>
+    <string name="undo_delete">撤销</string>
 </resources>

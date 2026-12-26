@@ -1,0 +1,51 @@
+<resources>
+    <string name="transfer_current">当前学期</string>
+    <string name="semester_date">起始日期</string>
+    <string name="semester_date_title">选择起始日期</string>
+    <string name="date_help">点击任意一天，以该周的周一作为开学日</string>
+    <string name="date_year">%d年</string>
+    <string name="date_month">%d月</string>
+    <string name="date_selected">%1$d年%2$d月%3$d日 · 周一</string>
+    <string name="date_this_week">本周</string>
+    <string name="date_ok">确定</string>
+    <string-array name="semester_weekdays">
+        <item>一</item><item>二</item><item>三</item><item>四</item><item>五</item><item>六</item><item>日</item>
+    </string-array>
+    <string name="semester_weeks">教学周数</string>
+    <string name="semester_week_range">请输入 1 至 52 周</string>
+    <string name="semester_week_unit">周</string>
+    <string name="semester_period_summary">上午 %1$d 节 · 下午 %2$d 节 · 晚上 %3$d 节</string>
+    <string name="semester_shorten">超出第 %d 周的课程记录将保留，但不再提醒。</string>
+    <string name="semester_continue">继续</string>
+    <string name="transfer_copy">复制当前学期</string>
+    <string name="transfer_copy_info">复制学期和课程，自动切换到副本</string>
+    <string name="transfer_export">导出课表</string>
+    <string name="transfer_export_info">将当前学期和课程保存为 JSON 文件</string>
+    <string name="transfer_import">导入课表</string>
+    <string name="transfer_import_info">选择 JSON 文件，新建并切换学期</string>
+    <string name="transfer_empty">暂无学期，可从文件导入课表</string>
+    <string name="transfer_note">复制和导入会保留原学期。文件仅包含学期与课程信息，不含作息时间和提醒设置。</string>
+    <string name="semester_info">%1$s 起 · 共 %2$d 周</string>
+    <style name="SemesterAction" parent="SettingsRow">
+        <item name="android:padding">16dp</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="SemesterIcon">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:padding">9dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:background">@drawable/course_pill</item>
+        <item name="android:tint">?attr/colorPrimary</item>
+    </style>
+    <style name="SemesterHint">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+        <item name="android:textColor">@color/text_secondary</item>
+    </style>
+</resources>

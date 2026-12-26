@@ -47,6 +47,12 @@
                     <View style="@style/PreferenceDivider" />
                     <TextView android:id="@+id/menu_theme" style="@style/PreferenceEntry"
                         android:drawableStart="@drawable/ic_pref_theme" android:text="@string/theme_title" />
+                    <View style="@style/PreferenceDivider" />
+                    <TextView android:id="@+id/menu_font" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_font" android:text="@string/font_title" />
+                    <View style="@style/PreferenceDivider" />
+                    <TextView android:id="@+id/menu_widgets" style="@style/PreferenceEntry"
+                        android:drawableStart="@drawable/ic_pref_widgets" android:text="@string/widget_name" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
             <TextView style="@style/PreferenceGroupTitle" android:text="@string/settings_other" />
@@ -235,6 +241,16 @@
                     android:text="@string/week_mode_hint"
                     android:textAppearance="@style/TextAppearance.MaterialComponents.Caption"
                     android:textColor="@color/text_secondary" />
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:layout_marginTop="16dp" android:layout_marginBottom="8dp"
+                    android:background="@color/settings_line" />
+                <LinearLayout style="@style/SettingsRow">
+                    <TextView style="@style/SettingsRowLabel" android:text="@string/off_week_title" />
+                    <com.google.android.material.switchmaterial.SwitchMaterial
+                        android:id="@+id/switch_off_week" android:contentDescription="@string/off_week_title"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" />
+                </LinearLayout>
+                <TextView style="@style/SemesterHint" android:text="@string/off_week_help" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -273,6 +289,10 @@
                 </RadioGroup>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
+
+        <include android:id="@+id/panel_fonts" layout="@layout/panel_fonts" />
+        <include android:id="@+id/panel_widgets" layout="@layout/panel_widgets" />
+        <include android:id="@+id/panel_transfer" layout="@layout/panel_transfer" />
 
         <com.google.android.material.card.MaterialCardView android:id="@+id/panel_about"
             android:visibility="gone" style="@style/PreferenceCard">

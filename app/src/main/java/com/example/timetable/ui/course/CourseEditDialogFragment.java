@@ -1,6 +1,6 @@
 package com.example.timetable.ui.course;
 
-import android.app.AlertDialog;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.app.Dialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
@@ -80,7 +80,8 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         BottomSheetBehavior<?> sheet = dialog.getBehavior();
         sheet.setMaxWidth(Math.round(640 * getResources().getDisplayMetrics().density));
         sheet.setDraggable(false);
-        dialog.setOnShowListener(d -> sheet.setState(BottomSheetBehavior.STATE_EXPANDED));
+        // Start expanded before layout so only the window's entrance animation runs.
+        sheet.setState(BottomSheetBehavior.STATE_EXPANDED);
         return dialog;
     }
 
@@ -103,6 +104,11 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         setupPeriodPicker();
         setupDurationPicker();
         setupColorPicker();
+        if (existingCourse == null) {
+            binding.chipAll.setChecked(true);
+            if (presetDay > 0) binding.spinnerDay.setSelection(presetDay - 1);
+            if (presetPeriod > 0) binding.npStartPeriod.setValue(presetPeriod);
+        }
 
         binding.btnSave.setOnClickListener(v -> saveCourse());
         binding.btnDelete.setOnClickListener(v -> deleteCourse());
@@ -122,10 +128,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
                 editingSemester = semester;
                 binding.btnSave.setEnabled(true);
                 if (existingCourse == null) {
-                    selectedColor = finalColor;
-                    for (int i = 0; i < ColorUtils.PREDEFINED_COLORS.length; i++) {
-                        if (ColorUtils.PREDEFINED_COLORS[i] == finalColor) binding.colorPicker.getChildAt(i).performClick();
-                    }
+                    selectColor(finalColor);
                 }
                 setupWeekChips(semester);
 
@@ -137,13 +140,6 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
                         binding.customWeekGroup.setVisibility(View.GONE);
                         binding.btnSave.setText("仅调整第 " + occurrence + " 周");
                     } else if (occurrence == -1) binding.btnSave.setText("保存副本");
-                } else {
-                    binding.btnDelete.setVisibility(View.GONE);
-                    binding.chipAll.setChecked(true);
-                    if (presetDay > 0) binding.spinnerDay.setSelection(presetDay - 1);
-                    if (presetPeriod > 0) {
-                        binding.npStartPeriod.setValue(presetPeriod);
-                    }
                 }
             });
         });
@@ -172,33 +168,29 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
     }
 
     private void setupWeekChips(Semester semester) {
-        binding.chipAll.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                selectedPatternType = WeekPatternUtils.PRESET_ALL;
-                binding.customWeekGroup.setVisibility(View.GONE);
-            }
-        });
-        binding.chipOdd.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                selectedPatternType = WeekPatternUtils.PRESET_ODD;
-                binding.customWeekGroup.setVisibility(View.GONE);
-            }
-        });
-        binding.chipEven.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                selectedPatternType = WeekPatternUtils.PRESET_EVEN;
-                binding.customWeekGroup.setVisibility(View.GONE);
-            }
-        });
-        binding.chipCustom.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (isChecked) {
-                selectedPatternType = WeekPatternUtils.PRESET_CUSTOM;
-                binding.customWeekGroup.setVisibility(View.VISIBLE);
-            }
-        });
+        binding.chipGroupWeek.setOnCheckedStateChangeListener((group, checked) -> updateWeekPattern(semester));
+        updateWeekPattern(semester);
+    }
 
+    private void updateWeekPattern(Semester semester) {
+        int checked = binding.chipGroupWeek.getCheckedChipId();
+        boolean custom = checked == R.id.chip_custom;
+        if (custom) {
+            selectedPatternType = WeekPatternUtils.PRESET_CUSTOM;
+            ensureCustomWeekChips(semester);
+        } else if (checked == R.id.chip_odd) {
+            selectedPatternType = WeekPatternUtils.PRESET_ODD;
+        } else if (checked == R.id.chip_even) {
+            selectedPatternType = WeekPatternUtils.PRESET_EVEN;
+        } else {
+            selectedPatternType = WeekPatternUtils.PRESET_ALL;
+        }
+        binding.customWeekGroup.setVisibility(custom ? View.VISIBLE : View.GONE);
+    }
+
+    private void ensureCustomWeekChips(Semester semester) {
+        if (binding.customWeekGroup.getChildCount() != 0) return;
         int totalWeeks = semester != null ? semester.getTotalWeeks() : 16;
-        binding.customWeekGroup.removeAllViews();
         for (int i = 1; i <= totalWeeks; i++) {
             Chip chip = new Chip(requireContext());
             chip.setText(String.valueOf(i));
@@ -216,10 +208,10 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         selectedColor = (existingCourse != null) ? existingCourse.getColor() : ColorUtils.PREDEFINED_COLORS[0];
 
         for (int color : ColorUtils.PREDEFINED_COLORS) {
-            android.graphics.drawable.GradientDrawable drawable = new android.graphics.drawable.GradientDrawable();
-            drawable.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            GradientDrawable drawable = new GradientDrawable();
+            drawable.setShape(GradientDrawable.OVAL);
             drawable.setColor(color);
-            drawable.setStroke((int) (1.5f * density), 0x33000000);
+            setColorStroke(drawable, color == selectedColor, density);
 
             View dot = new View(requireContext());
             ViewGroup.MarginLayoutParams params = new ViewGroup.MarginLayoutParams(dotSize, dotSize);
@@ -228,33 +220,26 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             dot.setBackground(drawable);
             dot.setElevation(2 * density);
 
-            dot.setOnClickListener(v -> {
-                selectedColor = color;
-                for (int i = 0; i < binding.colorPicker.getChildCount(); i++) {
-                    View child = binding.colorPicker.getChildAt(i);
-                    android.graphics.drawable.GradientDrawable gd =
-                        (android.graphics.drawable.GradientDrawable) child.getBackground();
-                    if (ColorUtils.PREDEFINED_COLORS[i] == color) {
-                        gd.setStroke((int) (3 * density), 0xFFFFFFFF);
-                    } else {
-                        gd.setStroke((int) (1.5f * density), 0x33000000);
-                    }
-                }
-            });
+            dot.setOnClickListener(v -> selectColor(color));
             binding.colorPicker.addView(dot);
         }
+    }
 
-        binding.colorPicker.post(() -> {
-            for (int i = 0; i < binding.colorPicker.getChildCount(); i++) {
-                if (ColorUtils.PREDEFINED_COLORS[i] == selectedColor) {
-                    View child = binding.colorPicker.getChildAt(i);
-                    android.graphics.drawable.GradientDrawable gd =
-                        (android.graphics.drawable.GradientDrawable) child.getBackground();
-                    gd.setStroke((int) (3 * density), 0xFFFFFFFF);
-                    break;
-                }
+    private void selectColor(int color) {
+        if (selectedColor == color) return;
+        float density = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < binding.colorPicker.getChildCount(); i++) {
+            int swatch = ColorUtils.PREDEFINED_COLORS[i];
+            if (swatch == selectedColor || swatch == color) {
+                GradientDrawable dot = (GradientDrawable) binding.colorPicker.getChildAt(i).getBackground();
+                setColorStroke(dot, swatch == color, density);
             }
-        });
+        }
+        selectedColor = color;
+    }
+
+    private static void setColorStroke(GradientDrawable dot, boolean selected, float density) {
+        dot.setStroke(Math.round((selected ? 3f : 1.5f) * density), selected ? 0xFFFFFFFF : 0x33000000);
     }
 
     private void fillExistingData(Course course, Semester semester) {
@@ -351,7 +336,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
                 }
                 binding.btnSave.setEnabled(true);
                 Course other = conflicts.get(0);
-                new AlertDialog.Builder(requireContext())
+                new MaterialAlertDialogBuilder(requireContext())
                         .setTitle(R.string.course_conflict_title)
                         .setMessage(getString(R.string.course_conflict_message, course.getName(), other.getName(),
                                 WeekPatternUtils.getDayName(other.getDayOfWeek()), other.getStartPeriod(),

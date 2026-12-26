@@ -1,6 +1,9 @@
 package com.example.timetable.ui.widget;
 
-import android.appwidget.AppWidgetManager;
+import com.example.timetable.ui.widget.TimetableWidgetProvider.Period;
+import com.example.timetable.util.PreferenceUtils;
+import com.example.timetable.util.DateUtils;
+import com.example.timetable.util.ScheduleRules;
 import android.content.Context;
 import android.content.Intent;
 import android.widget.RemoteViews;
@@ -19,13 +22,14 @@ import java.util.List;
 public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsFactory {
 
     private final Context context;
-    private final int appWidgetId;
-    private List<Course> todayCourses = new ArrayList<>();
+    private final Period period;
+    private String[] times;
+    private final List<Course> courses = new ArrayList<>();
 
     public WidgetRemoteViewsFactory(Context context, Intent intent) {
         this.context = context;
-        this.appWidgetId = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID,
-            AppWidgetManager.INVALID_APPWIDGET_ID);
+        String value = intent.getStringExtra("period");
+        period = value == null ? Period.TODAY : Period.valueOf(value);
     }
 
     @Override
@@ -33,30 +37,41 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
 
     @Override
     public void onDataSetChanged() {
-        todayCourses.clear();
+        courses.clear();
         TimetableRepository repository = TimetableRepository.getInstance(context);
         Semester semester = repository.getActiveSemesterSync();
-        if (semester != null) {
-            Calendar cal = Calendar.getInstance();
-            int dayOfWeek = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
-            int currentWeek = com.example.timetable.util.DateUtils.teachingWeek(semester);
-            int limit = com.example.timetable.util.PreferenceUtils.getTotalPeriodCount(context);
-            List<Course> all = repository.getCoursesBySemesterAndDaySync(semester.getId(), dayOfWeek);
-            for (Course c : all) {
-                if (com.example.timetable.util.ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), limit)
-                        && WeekPatternUtils.isActiveInWeek(c.getWeekPattern(), currentWeek)) {
-                    todayCourses.add(c);
-                }
-            }
+        if (semester == null) return;
+        Calendar cal = period.date();
+        int day = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1;
+        cal.set(Calendar.HOUR_OF_DAY, 0);
+        cal.set(Calendar.MINUTE, 0);
+        cal.set(Calendar.SECOND, 0);
+        cal.set(Calendar.MILLISECOND, 0);
+        int week = DateUtils.weekAt(semester.getStartDate(), cal.getTimeInMillis());
+        if (week < 1 || week > semester.getTotalWeeks()) return;
+        times = PreferenceUtils.getPeriodTimes(context);
+        List<Course> all = period == Period.WEEK ? repository.getCoursesBySemesterSync(semester.getId())
+                : repository.getCoursesBySemesterAndDaySync(semester.getId(), day);
+        for (Course c : all) {
+            if (ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), times.length)
+                    && WeekPatternUtils.isActiveInWeek(c.getWeekPattern(), week)) courses.add(c);
         }
     }
 
     @Override
     public RemoteViews getViewAt(int position) {
-        Course course = todayCourses.get(position);
+        if (position < 0 || position >= courses.size()) return null;
+        Course course = courses.get(position);
+        Context colors = TimetableWidgetProvider.themed(context);
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_timetable_item);
         views.setTextViewText(R.id.tv_course_name, course.getName());
-        String timeInfo = WeekPatternUtils.getPeriodTime(context, course.getStartPeriod()) + " · " + course.getClassroom();
+        TimetableWidgetProvider.textColor(views, colors, R.id.tv_course_name, R.color.text_primary);
+        TimetableWidgetProvider.textColor(views, colors, R.id.tv_time_room, R.color.text_secondary);
+        int start = course.getStartPeriod() - 1;
+        String day = period == Period.WEEK ? WeekPatternUtils.getDayName(course.getDayOfWeek()) + "  " : "";
+        String end = times[start + course.getDuration() - 1];
+        String timeInfo = day + times[start].split("-")[0] + "–"
+                + end.substring(end.lastIndexOf('-') + 1) + " · " + course.getClassroom();
         views.setTextViewText(R.id.tv_time_room, timeInfo);
         views.setInt(R.id.color_dot, "setColorFilter", course.getColor());
 
@@ -67,10 +82,12 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
     }
 
     @Override
-    public int getCount() { return todayCourses.size(); }
+    public int getCount() { return courses.size(); }
 
     @Override
-    public long getItemId(int position) { return todayCourses.get(position).getId(); }
+    public long getItemId(int position) {
+        return position >= 0 && position < courses.size() ? courses.get(position).getId() : -1;
+    }
 
     @Override
     public boolean hasStableIds() { return true; }

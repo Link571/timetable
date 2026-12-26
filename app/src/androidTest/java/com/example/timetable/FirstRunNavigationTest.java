@@ -4,13 +4,22 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.SystemClock;
 
+import androidx.core.view.OneShotPreDrawListener;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 
 import com.example.timetable.data.database.AppDatabase;
+import com.example.timetable.data.model.Course;
 import com.example.timetable.data.model.Semester;
 import com.example.timetable.util.PreferenceUtils;
+import com.example.timetable.ui.course.CourseEditDialogFragment;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -23,6 +32,7 @@ import static androidx.test.espresso.action.ViewActions.swipeDown;
 import static androidx.test.espresso.action.ViewActions.swipeUp;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assume.assumeTrue;
 
@@ -97,6 +107,50 @@ public class FirstRunNavigationTest {
         }
     }
 
+    @Test public void undoSwipeStaysAboveNavigationAndRestoresCourse() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        AppDatabase db = AppDatabase.getInstance(context);
+        assumeTrue(db.semesterDao().getAllSemestersSync().isEmpty());
+        Semester term = new Semester();
+        term.setName("Undo test");
+        term.setStartDate(System.currentTimeMillis());
+        term.setTotalWeeks(16);
+        term.setActive(true);
+        int id = (int) db.semesterDao().insert(term);
+        try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
+            Course course = new Course();
+            course.setSemesterId(id);
+            course.setName("跨文化交流与国际商务英语综合实践课程（第二学期）");
+            course.setClassroom("A203");
+            course.setDayOfWeek(1);
+            course.setStartPeriod(1);
+            course.setWeekPattern(java.util.Collections.singletonList(1));
+            long courseId = db.courseDao().insert(course);
+            onView(withId(R.id.navigation_dashboard)).perform(click());
+            for (androidx.test.espresso.ViewAction swipe : new androidx.test.espresso.ViewAction[]{
+                    androidx.test.espresso.action.ViewActions.swipeLeft(),
+                    androidx.test.espresso.action.ViewActions.swipeRight()}) {
+                onView(withText(course.getName())).perform(swipe);
+                await(() -> db.courseDao().getCoursesBySemesterSync(id).isEmpty());
+                onView(withId(com.google.android.material.R.id.snackbar_action))
+                        .check(matches(isCompletelyDisplayed()))
+                        .check((action, error) -> {
+                            if (error != null) throw error;
+                            android.graphics.Rect bounds = new android.graphics.Rect();
+                            android.graphics.Rect bar = new android.graphics.Rect();
+                            assertTrue(action.getGlobalVisibleRect(bounds));
+                            assertTrue(action.getRootView().findViewById(R.id.bar_host).getGlobalVisibleRect(bar));
+                            assertTrue(bounds.bottom <= bar.top);
+                        }).perform(click());
+                await(() -> db.courseDao().getCoursesBySemesterSync(id).size() == 1);
+                assertEquals(courseId, db.courseDao().getCoursesBySemesterSync(id).get(0).getId());
+                onView(withId(R.id.tv_course_name)).check(matches(withText(course.getName())));
+            }
+        } finally {
+            db.semesterDao().deleteById(id);
+        }
+    }
+
     @Test public void courseFormScrollsBackWithoutLosingDraft() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         AppDatabase db = AppDatabase.getInstance(context);
@@ -109,9 +163,26 @@ public class FirstRunNavigationTest {
         int id = (int) db.semesterDao().insert(term);
         try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
             onView(withId(R.id.navigation_dashboard)).perform(click());
+            AtomicInteger initialState = new AtomicInteger(-1);
+            scenario.onActivity(activity -> activity.getSupportFragmentManager()
+                    .registerFragmentLifecycleCallbacks(new FragmentManager.FragmentLifecycleCallbacks() {
+                        @Override public void onFragmentStarted(FragmentManager manager, Fragment fragment) {
+                            if (!(fragment instanceof CourseEditDialogFragment)) return;
+                            CourseEditDialogFragment editor = (CourseEditDialogFragment) fragment;
+                            BottomSheetDialog dialog = (BottomSheetDialog) editor.requireDialog();
+                            OneShotPreDrawListener.add(editor.requireView(),
+                                    () -> initialState.set(dialog.getBehavior().getState()));
+                        }
+                    }, true));
             onView(withId(R.id.fab_add_course)).perform(click());
             onView(withId(R.id.et_name)).perform(replaceText("Math"), closeSoftKeyboard());
+            assertEquals(BottomSheetBehavior.STATE_EXPANDED, initialState.get());
+            onView(withId(R.id.custom_week_group)).check(matches(hasChildCount(0)));
             onView(withId(R.id.course_form)).perform(swipeUp(), swipeUp());
+            onView(withId(R.id.chip_custom)).perform(click());
+            onView(withId(R.id.custom_week_group)).check(matches(hasChildCount(term.getTotalWeeks())));
+            onView(withId(R.id.chip_all)).perform(click());
+            onView(withId(R.id.course_form)).perform(swipeUp());
             onView(withId(R.id.et_notes)).check(matches(isDisplayed()));
             onView(withId(R.id.et_notes)).perform(replaceText("Draft"), closeSoftKeyboard());
             onView(withId(R.id.course_form)).perform(swipeDown(), swipeDown());
@@ -190,6 +261,31 @@ public class FirstRunNavigationTest {
             onView(withId(R.id.grid)).check(matches(isDisplayed()));
         } finally {
             db.semesterDao().deleteById(id);
+        }
+    }
+
+    @Test public void semesterDateAndTransferWithoutExistingTerm() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        assumeTrue(AppDatabase.getInstance(context).semesterDao().getAllSemestersSync().isEmpty());
+        try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
+            onView(withId(R.id.navigation_notifications)).perform(click());
+            onView(withId(R.id.menu_transfer)).perform(click());
+            onView(withId(R.id.action_import)).check(matches(isEnabled()));
+            onView(withId(R.id.action_copy)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
+            onView(withId(R.id.action_export)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
+            if (!context.getResources().getBoolean(R.bool.settings_two_pane)) {
+                onView(withId(R.id.settings_back)).perform(click());
+            }
+            onView(withId(R.id.menu_semester)).perform(click());
+            onView(withId(R.id.btn_add_semester)).perform(click());
+            onView(withId(R.id.name)).perform(replaceText("Draft"), closeSoftKeyboard());
+            onView(withId(R.id.date)).perform(click());
+            onView(withId(R.id.this_week)).perform(click());
+            onView(withId(R.id.confirm_date)).perform(click());
+            long monday = com.example.timetable.util.DateUtils.getNearestMonday(System.currentTimeMillis());
+            onView(withId(R.id.date_info)).check(matches(withText(
+                    com.example.timetable.util.DateUtils.formatMondayDate(monday))));
+            onView(withId(R.id.name)).check(matches(withText("Draft")));
         }
     }
 

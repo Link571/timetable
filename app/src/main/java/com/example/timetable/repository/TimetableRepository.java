@@ -2,9 +2,6 @@ package com.example.timetable.repository;
 
 import android.content.Context;
 
-import android.appwidget.AppWidgetManager;
-import android.content.ComponentName;
-
 import androidx.lifecycle.LiveData;
 
 import com.example.timetable.R;
@@ -247,12 +244,6 @@ public class TimetableRepository {
     }
 
     private void updateWidgets() {
-        AppWidgetManager manager = AppWidgetManager.getInstance(appContext);
-        ComponentName provider = new ComponentName(appContext, TimetableWidgetProvider.class);
-        int[] ids = manager.getAppWidgetIds(provider);
-        if (ids.length == 0) return;
-
-
-        new TimetableWidgetProvider().onUpdate(appContext, manager, ids);
+        TimetableWidgetProvider.refreshAll(appContext);
     }
 }
