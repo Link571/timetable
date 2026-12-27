@@ -12,16 +12,16 @@ tasks.named("preBuild") {
 }
 
 android {
-    namespace = "com.example.timetable"
+    namespace = "io.github.link571.timetable"
     compileSdk = 35
 
     defaultConfig {
         manifestPlaceholders["appTitle"] = "@string/app_name"
-        applicationId = "com.example.timetable"
+        applicationId = "io.github.link571.timetable"
         minSdk = 24
         targetSdk = 35
-        versionCode = 8
-        versionName = "v2.3.0"
+        versionCode = 9
+        versionName = "v2.3.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {

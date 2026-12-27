@@ -6,7 +6,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_app">
 
-    <com.example.timetable.ui.GlassContent
+    <io.github.link571.timetable.ui.GlassContent
         android:id="@+id/glass_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent">
@@ -17,7 +17,7 @@
             android:layout_height="match_parent"
             app:defaultNavHost="true"
             app:navGraph="@navigation/mobile_navigation" />
-    </com.example.timetable.ui.GlassContent>
+    </io.github.link571.timetable.ui.GlassContent>
 
     <FrameLayout
         android:id="@+id/bar_host"
@@ -29,7 +29,7 @@
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintRight_toRightOf="parent">
 
-        <com.example.timetable.ui.GlassNavigationBar
+        <io.github.link571.timetable.ui.GlassNavigationBar
             android:id="@+id/nav_view"
             android:layout_width="match_parent"
             android:layout_height="66dp"

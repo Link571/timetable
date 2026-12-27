@@ -7,19 +7,19 @@
 
     <fragment
         android:id="@+id/navigation_home"
-        android:name="com.example.timetable.ui.timetable.TimetableFragment"
+        android:name="io.github.link571.timetable.ui.timetable.TimetableFragment"
         android:label="@string/title_timetable"
         tools:layout="@layout/fragment_timetable" />
 
     <fragment
         android:id="@+id/navigation_dashboard"
-        android:name="com.example.timetable.ui.course.CourseManagementFragment"
+        android:name="io.github.link571.timetable.ui.course.CourseManagementFragment"
         android:label="@string/title_courses"
         tools:layout="@layout/fragment_course_management" />
 
     <fragment
         android:id="@+id/navigation_notifications"
-        android:name="com.example.timetable.ui.settings.SettingsFragment"
+        android:name="io.github.link571.timetable.ui.settings.SettingsFragment"
         android:label="@string/title_settings"
         tools:layout="@layout/settings_screen" />
 </navigation>

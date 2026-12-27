@@ -2,13 +2,23 @@
 
 一款面向学生的 Android 课程表应用。打开首页就能看到正在上的课，或者下一节课的时间和教室。课程数据保存在本机，无需注册账号。
 
-**v2.3.0** · Android 7.0 及以上 · Java · Room · Material 3
+**v2.3.1** · Android 7.0 及以上 · Java · Room · Material 3
 
 [查看已发布版本](https://github.com/Link571/timetable/releases) · [反馈问题](https://github.com/Link571/timetable/issues)
 
 | 校园晨光启动页 | 本周课表 | 深色模式 |
 | :---: | :---: | :---: |
 | <img src="docs/screenshots/launch.png" width="240" alt="小芽日历与校园晨景"> | <img src="docs/screenshots/week.png" width="240" alt="浅色周课表，突出显示正在上的物理实验"> | <img src="docs/screenshots/night.png" width="240" alt="深色周课表"> |
+
+## v2.3.1 更新
+
+本次将 Android 包名从 `com.example.timetable` 更改为 `io.github.link571.timetable`，同步更新了应用、测试和数据库架构目录。课表导出文件格式保持不变。
+
+> **旧版用户请先保留旧应用。** Android 会将新版安装为独立应用，无法覆盖旧版或自动读取旧版数据。
+
+1. 在旧版「设置 → 复制与导入导出」中点「导出课表」，将 JSON 文件保存到下载目录。需要保留多个学期时，请切换学期逐个导出。
+2. 安装新版，在同一菜单点「导入课表」，逐个选取备份文件。导入后核对学期、课程和周次。
+3. 作息时间和提醒设置不包含在备份中，请在新版重新设置。使用桌面小组件的用户需重新添加新版组件。确认数据完整后再卸载旧版。
 
 ## v2.3.0 更新
 
@@ -47,7 +57,7 @@
 
 1. 首次打开时，点「创建第一个学期」，填写学期名称、教学周数和第一周的日期。应用会将日期对齐到该周周一。
 2. 新建学期时点「设置每节课时间」，也可稍后进入「设置 → 课程时间设置」修改。周末有课时，在「设置 → 课表显示模式」打开「显示周末课程」。
-3. 在「课表」里点空白时段，星期和开始节次会自动填好。输入课程名称和教室，选择连课节数及全周、单周、双周或自定义周次。
+3. 在「课表」里点空白时段，星期和开始节次会自动填好。输入课程名称和教室，选择结束节次及全周、单周、双周或自定义周次。
 4. 左右滑动或点箭头切周，点周次标题直接跳转，点「今天」回到当前教学周。浏览其他周不会改变桌面小组件显示的今日课程。
 
 ## 常用操作
@@ -91,7 +101,7 @@
 在项目根目录执行以下 PowerShell 命令。macOS 或 Linux 下将 `.\gradlew.bat` 换成 `sh ./gradlew`。
 
 ```powershell
-# 构建调试版，包名为 com.example.timetable
+# 构建调试版，包名为 io.github.link571.timetable
 .\gradlew.bat :app:assembleDebug
 
 # 构建可与原应用共存的「课程表预览」，包名后缀为 .preview
@@ -110,12 +120,12 @@
 
 项目使用 XML 布局、View Binding 和 Navigation Component，页面通过 ViewModel 与 LiveData 观察 Room 中的课程数据。
 
-- [周课表](app/src/main/java/com/example/timetable/ui/timetable) · 周次切换、连课布局、冲突课程及下一节提示
-- [课程管理](app/src/main/java/com/example/timetable/ui/course) · 课程编辑、时段详情和搜索
-- [设置与学期管理](app/src/main/java/com/example/timetable/ui/settings) · 学期切换、作息设置、主题偏好和版本检测
-- [数据仓库](app/src/main/java/com/example/timetable/repository) · 学期与课程读写、单次调课、JSON 导入导出
-- [提醒与日期工具](app/src/main/java/com/example/timetable/util) · 教学周计算、作息校验和闹钟安排
-- [桌面小组件](app/src/main/java/com/example/timetable/ui/widget) · 今日课程列表和更新逻辑
+- [周课表](app/src/main/java/io/github/link571/timetable/ui/timetable) · 周次切换、连课布局、冲突课程及下一节提示
+- [课程管理](app/src/main/java/io/github/link571/timetable/ui/course) · 课程编辑、时段详情和搜索
+- [设置与学期管理](app/src/main/java/io/github/link571/timetable/ui/settings) · 学期切换、作息设置、主题偏好和版本检测
+- [数据仓库](app/src/main/java/io/github/link571/timetable/repository) · 学期与课程读写、单次调课、JSON 导入导出
+- [提醒与日期工具](app/src/main/java/io/github/link571/timetable/util) · 教学周计算、作息校验和闹钟安排
+- [桌面小组件](app/src/main/java/io/github/link571/timetable/ui/widget) · 今日课程列表和更新逻辑
 - [本地单元测试](app/src/test) · [Android 仪器测试](app/src/androidTest)
 
 ## 开源协议
