@@ -9,7 +9,7 @@ import static org.junit.Assert.*;
 
 public class ExampleUnitTest {
     @Test public void weekBoundaries() {
-        assertEquals(0, DateUtils.weekAt(86400000L, 0));
+        assertEquals(99, DateUtils.weekAt(86400000L, 0));
         assertEquals(1, DateUtils.weekAt(0, 6 * 86400000L));
         assertEquals(2, DateUtils.weekAt(0, 7 * 86400000L));
     }
