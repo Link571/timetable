@@ -51,6 +51,24 @@ public class FirstRunNavigationTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 
+    @Test public void tabsReuseCourseViewAndBackReturnsHome() {
+        try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
+            onView(withId(R.id.navigation_dashboard)).perform(click());
+            android.view.View[] original = new android.view.View[1];
+            scenario.onActivity(a -> original[0] = a.findViewById(R.id.search));
+            onView(withId(R.id.navigation_notifications)).perform(click());
+            onView(withId(R.id.navigation_dashboard)).perform(click());
+            scenario.onActivity(a -> {
+                assertTrue(original[0].isShown());
+                org.junit.Assert.assertSame(original[0], a.findViewById(R.id.search));
+                a.getOnBackPressedDispatcher().onBackPressed();
+                assertTrue(!original[0].isShown());
+                assertTrue(a.getSupportFragmentManager().getPrimaryNavigationFragment()
+                        instanceof io.github.link571.timetable.ui.timetable.TimetableFragment);
+            });
+        }
+    }
+
     @Test public void semesterCardsSelectAndDeleteOnlyTheTarget() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         AppDatabase db = AppDatabase.getInstance(context);
@@ -147,6 +165,129 @@ public class FirstRunNavigationTest {
                 onView(withId(R.id.tv_course_name)).check(matches(withText(course.getName())));
             }
         } finally {
+            db.semesterDao().deleteById(id);
+        }
+    }
+
+    private static void awaitCourseCards(ActivityScenario<MainActivity> scenario, int count) {
+        AtomicInteger visible = new AtomicInteger(-1);
+        await(() -> {
+            scenario.onActivity(activity -> {
+                androidx.recyclerview.widget.RecyclerView list = activity.findViewById(R.id.rv_course_list);
+                visible.set(list.hasPendingAdapterUpdates() || list.isAnimating()
+                        ? -1 : list.getAdapter().getItemCount());
+            });
+            return visible.get() == count;
+        });
+    }
+
+    @Test public void groupedCoursesFilterAndDeleteOneTime() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        AppDatabase db = AppDatabase.getInstance(context);
+        assumeTrue(db.semesterDao().getAllSemestersSync().isEmpty());
+        Semester term = new Semester();
+        term.setName("示例学期");
+        term.setStartDate(io.github.link571.timetable.util.DateUtils.getNearestMonday(System.currentTimeMillis()));
+        term.setTotalWeeks(16);
+        term.setActive(true);
+        int id = (int)db.semesterDao().insert(term);
+        try {
+            String[] names = {"交通运输安全工程","城市公共交通运营与智能管理","智能优化算法"};
+            String[] rooms = {"云文科E-101","云文科E-204","云文科E-301","云文科D-104","云文科E-105"};
+            int[] days = {1,3,2,4,5};
+            int[] starts = {1,5,3,5,7};
+            for (int i=0; i<days.length; i++) {
+                Course c = new Course();
+                c.setName(names[i/2]);
+                c.setTeacher(new String[]{"刘老师","向老师","官老师"}[i/2]);
+                c.setSemesterId(id);
+                c.setClassroom(rooms[i]);
+                c.setColor(new int[]{0xff326be8,0xff119466,0xffe88532}[i/2]);
+                c.setDayOfWeek(days[i]);
+                c.setStartPeriod(starts[i]);
+                c.setDuration(2);
+                java.util.List<Integer> weeks = new java.util.ArrayList<>();
+                for (int w=1;w<=16;w++) {
+                    if ((i!=0 || w%2==0) && (i!=3 || w%2==1)) weeks.add(w);
+                }
+                c.setWeekPattern(weeks);
+                db.courseDao().insert(c);
+            }
+            try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
+                onView(withId(R.id.navigation_dashboard)).perform(click());
+                awaitCourseCards(scenario,3);
+                onView(withId(R.id.course_count)).check(matches(withText(context.getString(R.string.course_count,3))));
+                onView(withId(R.id.search)).perform(replaceText("E-204"),closeSoftKeyboard());
+                onView(withId(R.id.course_count)).check(matches(withText(context.getString(R.string.course_matches,1))));
+                awaitCourseCards(scenario,1);
+                onView(withId(R.id.slot_list)).check(matches(hasChildCount(2)));
+                onView(withText("周三")).perform(click());
+                onView(withId(R.id.et_classroom)).check(matches(withText(rooms[1])));
+                onView(withId(R.id.btn_delete)).perform(click());
+                onView(withId(android.R.id.button1)).perform(click());
+                await(() -> db.courseDao().getCoursesBySemesterSync(id).size()==4);
+                onView(withId(R.id.search)).perform(replaceText("E-101"),closeSoftKeyboard());
+                awaitCourseCards(scenario,1);
+                onView(withId(R.id.slot_list)).check(matches(hasChildCount(1)));
+                onView(withText("周一")).check(matches(isDisplayed()));
+            }
+        } finally {
+            db.semesterDao().deleteById(id);
+        }
+    }
+
+    @Test public void extraSlotAndSpecialDate() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        AppDatabase db = AppDatabase.getInstance(context);
+        assumeTrue(db.semesterDao().getAllSemestersSync().isEmpty());
+        Semester term = new Semester();
+        var style = context.getSharedPreferences("grid_style", Context.MODE_PRIVATE);
+        assumeTrue(style.getAll().isEmpty());
+        term.setName("Extra time");
+        term.setStartDate(io.github.link571.timetable.util.DateUtils.getNearestMonday(System.currentTimeMillis()));
+        term.setTotalWeeks(16);
+        term.setActive(true);
+        int id = (int) db.semesterDao().insert(term);
+        term.setId(id);
+        var prefs = io.github.link571.timetable.util.SpecialDays.prefs(context,term);
+        try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
+            // Let the host window take focus before opening the modal editor.
+            onView(withId(R.id.nav_view)).check(matches(isDisplayed()));
+            scenario.onActivity(activity -> CourseEditDialogFragment.newInstance(null, 1, 2)
+                    .showNow(activity.getSupportFragmentManager(), "add"));
+            onView(withId(R.id.et_name)).perform(replaceText("Math"), closeSoftKeyboard());
+            onView(withId(R.id.et_classroom)).perform(replaceText("A101"), closeSoftKeyboard());
+            onView(withId(R.id.add_slot)).check((view,error) ->
+                    view.requestRectangleOnScreen(new android.graphics.Rect(0,0,view.getWidth(),view.getHeight()),true));
+            onView(withId(R.id.add_slot)).perform(click());
+            onView(withText("确定")).perform(click());
+            onView(withId(R.id.more_slots)).check(matches(hasChildCount(1)));
+            onView(withId(R.id.btn_save)).perform(click());
+            await(() -> db.courseDao().getCoursesBySemesterSync(id).size()==2);
+            java.util.List<Course> rows = db.courseDao().getCoursesBySemesterSync(id);
+            assertEquals(3,rows.get(0).getDayOfWeek()+rows.get(1).getDayOfWeek());
+            assertEquals(rows.get(0).getName(),rows.get(1).getName());
+            onView(withId(R.id.navigation_notifications)).perform(click());
+            onView(withId(R.id.menu_special)).perform(click());
+            onView(withText("＋  停课或连续放假")).perform(click());
+            onView(withText("保存")).perform(click());
+            assertEquals(1,prefs.getAll().size());
+            onView(withText("关闭")).perform(click());
+            onView(withId(R.id.menu_appearance)).perform(click());
+            onView(withText("隐藏教室")).check(matches(isDisplayed()));
+            onView(withText("隐藏教室")).perform(click());
+            onView(withText("保存")).perform(click());
+            assertTrue(style.getBoolean("hideRoom",false));
+            onView(withId(R.id.navigation_home)).perform(click());
+            onView(withText(org.hamcrest.Matchers.containsString("停课"))).check(matches(isDisplayed()));
+            onView(withId(R.id.navigation_notifications)).perform(click());
+            onView(withId(R.id.menu_special)).perform(click());
+            onView(withText(org.hamcrest.Matchers.startsWith("放假 ·"))).perform(click());
+            onView(withText("删除")).perform(click());
+            assertTrue(prefs.getAll().isEmpty());
+        } finally {
+            style.edit().clear().apply();
+            prefs.edit().clear().apply();
             db.semesterDao().deleteById(id);
         }
     }
@@ -253,8 +394,24 @@ public class FirstRunNavigationTest {
         term.setTotalWeeks(16);
         term.setActive(true);
         int id = (int) db.semesterDao().insert(term);
+        Course odd = new Course();
+        odd.setSemesterId(id);
+        odd.setDayOfWeek(1);
+        odd.setStartPeriod(1);
+        odd.setDuration(2);
+        odd.setWeekPattern(java.util.Arrays.asList(1,3));
+        odd.setClassroom("A101");
+        odd.setName("OddWeek");
+        db.courseDao().insert(odd);
         PreferenceUtils.setWeekMode(context, PreferenceUtils.WEEK_MODE_WEEKEND);
         try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
+            java.util.concurrent.atomic.AtomicReference<android.view.View> original =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            onView(withText(org.hamcrest.Matchers.startsWith("OddWeek"))).check((v,e) -> {
+                if (e != null) throw e;
+                original.set(v);
+                assertTrue(v.isLongClickable());
+            });
             onView(withId(R.id.week_viewport)).perform(androidx.test.espresso.action.ViewActions.swipeLeft());
             onView(withId(R.id.tv_week_info)).check(matches(withText("第 2 周 ▾")));
             // The incoming week starts off-screen. Wait for it to be available for the reverse gesture.
@@ -264,8 +421,17 @@ public class FirstRunNavigationTest {
                         activity.findViewById(R.id.timetable_container).getTranslationX() == 0f));
                 return centered.get();
             });
+            onView(withContentDescription("周一第1节，添加课程")).check((v,e) -> {
+                if (e != null) throw e;
+                assertTrue(v == original.get() && !v.isLongClickable());
+            });
+            onView(withContentDescription("周一第2节，添加课程")).check(matches(isDisplayed()));
             onView(withId(R.id.week_viewport)).perform(androidx.test.espresso.action.ViewActions.swipeRight());
             onView(withId(R.id.tv_week_info)).check(matches(withText("第 1 周 ▾")));
+            onView(withText(org.hamcrest.Matchers.startsWith("OddWeek"))).check((v,e) -> {
+                if (e != null) throw e;
+                assertTrue(v == original.get() && v.isLongClickable() && v.getContentDescription() == null);
+            });
             scenario.onActivity(activity -> {
                 android.view.ViewGroup header = activity.findViewById(R.id.header_row);
                 android.view.View viewport = activity.findViewById(R.id.week_viewport);
@@ -294,14 +460,16 @@ public class FirstRunNavigationTest {
             onView(withId(R.id.grid)).check(matches(isDisplayed()));
             scenario.onActivity(activity -> {
                 android.widget.ScrollView scroll = activity.findViewById(R.id.period_scroll);
-                scroll.scrollTo(0, Integer.MAX_VALUE);
                 android.view.View grid = activity.findViewById(R.id.grid);
+                // MAX_VALUE overflows ScrollView's bounds check and scrolls past all content.
+                scroll.scrollTo(0, grid.getHeight());
+                assertTrue(!scroll.canScrollVertically(1));
                 android.view.View bar = activity.findViewById(R.id.nav_view);
                 int[] pos = new int[2];
                 grid.getLocationOnScreen(pos);
                 int bottom = pos[1] + grid.getHeight();
                 bar.getLocationOnScreen(pos);
-                assertTrue(grid.getHeight() > 0 && bottom <= pos[1]);
+                assertTrue(grid.getHeight() > 0 && bottom > 0 && bottom <= pos[1]);
             });
             onView(withId(R.id.nav_view)).perform(androidx.test.espresso.action.ViewActions.swipeRight());
             onView(withId(R.id.settings_menu)).check(matches(isDisplayed()));

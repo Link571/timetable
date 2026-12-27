@@ -33,6 +33,9 @@
                     <View style="@style/PreferenceDivider" />
                     <TextView android:id="@+id/menu_time" style="@style/PreferenceEntry"
                         android:drawableStart="@drawable/ic_pref_time" android:text="@string/course_time_title" />
+                    <View style="@style/PreferenceDivider" />
+                    <TextView android:id="@+id/menu_special" style="@style/PreferenceEntry"
+                        app:drawableStartCompat="@drawable/ic_pref_week" android:text="@string/menu_special" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
             <TextView style="@style/PreferenceGroupTitle" android:text="@string/settings_preferences" />
@@ -44,6 +47,9 @@
                     <View style="@style/PreferenceDivider" />
                     <TextView android:id="@+id/menu_display" style="@style/PreferenceEntry"
                         android:drawableStart="@drawable/ic_pref_display" android:text="@string/week_mode_title" />
+                    <View style="@style/PreferenceDivider" />
+                    <TextView android:id="@+id/menu_appearance" style="@style/PreferenceEntry"
+                        app:drawableStartCompat="@drawable/ic_pref_theme" android:text="@string/menu_appearance" />
                     <View style="@style/PreferenceDivider" />
                     <TextView android:id="@+id/menu_theme" style="@style/PreferenceEntry"
                         android:drawableStart="@drawable/ic_pref_theme" android:text="@string/theme_title" />

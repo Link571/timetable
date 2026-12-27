@@ -48,6 +48,22 @@ public class Course implements Serializable {
 
     public Course() {}
 
+    public Course copy() {
+        Course c = new Course();
+        c.setId(id);
+        c.setName(getName());
+        c.setTeacher(getTeacher());
+        c.setSemesterId(getSemesterId());
+        c.setClassroom(getClassroom());
+        c.setDayOfWeek(getDayOfWeek());
+        c.setStartPeriod(getStartPeriod());
+        c.setDuration(getDuration());
+        c.setWeekPattern(new java.util.ArrayList<>(getWeekPattern()));
+        c.setNotes(getNotes());
+        c.setColor(getColor());
+        return c;
+    }
+
     // Getters and setters
 
     public int getId() { return id; }

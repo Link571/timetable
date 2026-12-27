@@ -24,8 +24,6 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.navigation.NavDestination;
-import androidx.navigation.fragment.NavHostFragment;
 
 import io.github.link571.timetable.BuildConfig;
 import io.github.link571.timetable.data.model.Semester;
@@ -48,6 +46,12 @@ import java.util.List;
 import java.util.Locale;
 
 public class SettingsFragment extends Fragment {
+
+    private final androidx.activity.result.ActivityResultLauncher<String> backgroundPicker =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+                    uri -> {
+                        if (uri != null) GridStyle.saveImage(requireContext(), uri);
+                    });
 
     private SettingsScreenBinding binding;
     private Runnable widgetFallback;
@@ -116,11 +120,14 @@ public class SettingsFragment extends Fragment {
         }
     }
 
+    @Override public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (hidden && binding != null && selectedMenu != 0) showPage(0);
+    }
+
     @Override public void onSaveInstanceState(@NonNull Bundle state) {
         super.onSaveInstanceState(state);
-        // Navigation also saves a tab when leaving it. Keep detail only for recreation in Settings.
-        NavDestination current = NavHostFragment.findNavController(this).getCurrentDestination();
-        if (current != null && current.getId() == R.id.navigation_notifications) {
+        if (!isHidden()) {
             state.putInt("settings_page", selectedMenu);
         }
         if (binding != null && selectedMenu == R.id.menu_font) {
@@ -207,6 +214,13 @@ public class SettingsFragment extends Fragment {
         binding.checkUpdates.setOnClickListener(v -> viewModel.checkUpdates());
         viewModel.getUpdate().observe(getViewLifecycleOwner(), this::showUpdate);
 
+        var activeTerm = viewModel.getActiveSemester();
+        binding.menuSpecial.setOnClickListener(v -> {
+            Semester term = activeTerm.getValue();
+            if (term == null) Toast.makeText(requireContext(),"请先创建学期",Toast.LENGTH_SHORT).show();
+            else new SpecialDayDialog(requireContext(), term).show();
+        });
+        binding.menuAppearance.setOnClickListener(v -> GridStyle.show(requireContext(), () -> backgroundPicker.launch("image/*")));
         binding.menuTime.setOnClickListener(v -> {
             new CourseTimeSettingsDialog().show(getParentFragmentManager(), "CourseTimeSettings");
         });
@@ -214,7 +228,7 @@ public class SettingsFragment extends Fragment {
         viewModel.getAllSemesters().observe(getViewLifecycleOwner(), this::renderSemesters);
         binding.btnAddSemester.setOnClickListener(v -> AddSemesterDialog.show(this));
 
-        viewModel.getActiveSemester().observe(getViewLifecycleOwner(), semester -> {
+        activeTerm.observe(getViewLifecycleOwner(), semester -> {
             var panel = binding.panelTransfer;
             panel.term.setText(semester == null ? getString(R.string.transfer_empty) : semester.getName());
             panel.termInfo.setVisibility(semester == null ? View.GONE : View.VISIBLE);
@@ -344,8 +358,8 @@ public class SettingsFragment extends Fragment {
                 }
             });
 
-    @Override public void onResume() {
-        super.onResume();
+    @Override public void onStart() {
+        super.onStart();
         if (PreferenceUtils.isReminderEnabled(requireContext())) viewModel.rescheduleReminders();
     }
 

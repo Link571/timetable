@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.link571.timetable"
         minSdk = 24
         targetSdk = 35
-        versionCode = 9
-        versionName = "v2.3.1"
+        versionCode = 10
+        versionName = "v2.3.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {
@@ -67,8 +67,7 @@ dependencies {
     implementation(libs.constraintlayout)
     implementation(libs.lifecycle.livedata.ktx)
     implementation(libs.lifecycle.viewmodel.ktx)
-    implementation(libs.navigation.fragment)
-    implementation(libs.navigation.ui)
+    implementation(libs.fragment)
     implementation(libs.room.runtime)
     annotationProcessor(libs.room.compiler)
     testImplementation(libs.junit)

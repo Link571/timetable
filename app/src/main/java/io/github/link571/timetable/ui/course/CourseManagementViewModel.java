@@ -16,31 +16,43 @@ import java.util.List;
 public class CourseManagementViewModel extends AndroidViewModel {
 
     private final TimetableRepository repository;
-    private final MediatorLiveData<List<Course>> allCourses = new MediatorLiveData<>();
+    private final MediatorLiveData<List<CourseGroup>> groups = new MediatorLiveData<>();
     private LiveData<List<Course>> currentCoursesSource;
+
+    private int generation;
+    private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
 
     public CourseManagementViewModel(@NonNull Application application) {
         super(application);
         repository = TimetableRepository.getInstance(application);
-
-        allCourses.addSource(repository.getActiveSemester(), semester -> {
-            if (semester != null) {
-                if (currentCoursesSource != null) {
-                    allCourses.removeSource(currentCoursesSource);
-                }
-                currentCoursesSource = repository.getCoursesBySemester(semester.getId());
-                allCourses.addSource(currentCoursesSource, courses -> {
-                    allCourses.postValue(courses);
-                });
-            } else {
-                if (currentCoursesSource != null) allCourses.removeSource(currentCoursesSource);
-                currentCoursesSource = null;
-                allCourses.setValue(new java.util.ArrayList<>());
-            }
+        groups.addSource(repository.getActiveSemester(), semester -> {
+            LiveData<List<Course>> source = semester == null ? null
+                    : repository.getCoursesBySemester(semester.getId());
+            if (source != null && source == currentCoursesSource) return;
+            if (currentCoursesSource != null) groups.removeSource(currentCoursesSource);
+            generation++;
+            currentCoursesSource = source;
+            groups.setValue(java.util.Collections.emptyList());
+            if (source != null) groups.addSource(source, this::groupCourses);
         });
     }
 
-    public LiveData<List<Course>> getAllCourses() { return allCourses; }
+    private void groupCourses(List<Course> courses) {
+        int request = ++generation;
+        // A later import or semester switch supersedes any unfinished result.
+        io.github.link571.timetable.data.AppExecutors.getInstance().diskIO().execute(() -> {
+            List<CourseGroup> result = CourseGroup.group(courses);
+            main.post(() -> {
+                if (request == generation) groups.setValue(result);
+            });
+        });
+    }
+
+    @Override protected void onCleared() {
+        generation++;
+    }
+
+    LiveData<List<CourseGroup>> getGroups() { return groups; }
 
     public LiveData<Semester> getActiveSemester() { return repository.getActiveSemester(); }
 

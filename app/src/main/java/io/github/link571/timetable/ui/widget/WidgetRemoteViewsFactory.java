@@ -1,5 +1,7 @@
 package io.github.link571.timetable.ui.widget;
 
+import io.github.link571.timetable.util.SpecialDays;
+
 import io.github.link571.timetable.ui.widget.TimetableWidgetProvider.Period;
 import io.github.link571.timetable.util.PreferenceUtils;
 import io.github.link571.timetable.util.DateUtils;
@@ -50,12 +52,14 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
         int week = DateUtils.weekAt(semester.getStartDate(), cal.getTimeInMillis());
         if (week < 1 || week > semester.getTotalWeeks()) return;
         times = PreferenceUtils.getPeriodTimes(context);
-        List<Course> all = period == Period.WEEK ? repository.getCoursesBySemesterSync(semester.getId())
-                : repository.getCoursesBySemesterAndDaySync(semester.getId(), day);
-        for (Course c : all) {
+        List<Course> all = repository.getCoursesBySemesterSync(semester.getId());
+        for (Course c : SpecialDays.load(context, semester).week(all, week)) {
+            if (period != Period.WEEK && c.getDayOfWeek() != day) continue;
             if (ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), times.length)
                     && WeekPatternUtils.isActiveInWeek(c.getWeekPattern(), week)) courses.add(c);
         }
+        courses.sort(java.util.Comparator.comparingInt(Course::getDayOfWeek)
+                .thenComparingInt(Course::getStartPeriod));
     }
 
     @Override

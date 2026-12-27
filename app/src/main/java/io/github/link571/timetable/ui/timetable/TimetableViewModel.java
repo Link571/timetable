@@ -1,5 +1,7 @@
 package io.github.link571.timetable.ui.timetable;
 
+import io.github.link571.timetable.util.SpecialDays;
+
 import android.app.Application;
 
 import androidx.annotation.NonNull;
@@ -25,6 +27,20 @@ public class TimetableViewModel extends AndroidViewModel {
     private final MutableLiveData<Integer> currentWeek = new MutableLiveData<>(1);
     private final MutableLiveData<String> weekInfo = new MutableLiveData<>("");
     private final MutableLiveData<String[]> headerDates = new MutableLiveData<>();
+
+    private List<Course> visibleCourses = new ArrayList<>();
+    private java.util.Map<String, ?> appliedRules;
+
+    boolean specialDaysChanged() {
+        return activeSemester != null &&
+                !SpecialDays.prefs(getApplication(), activeSemester).getAll().equals(appliedRules);
+    }
+
+    private SpecialDays specialDays;
+
+    String special(int week, int day) {
+        return specialDays == null ? "" : specialDays.label(week,day);
+    }
 
     private Semester activeSemester;
     private int lastLoadedSemesterId = -1;
@@ -128,10 +144,15 @@ public class TimetableViewModel extends AndroidViewModel {
         int week = currentWeek.getValue() != null ? currentWeek.getValue() : 1;
 
         if (activeSemester != null) {
+            appliedRules = SpecialDays.prefs(getApplication(), activeSemester).getAll();
+            specialDays = new SpecialDays(activeSemester, appliedRules);
+            visibleCourses = specialDays.week(allCourses, week);
+            visibleCourses = new ArrayList<>(visibleCourses);
+            visibleCourses.sort(java.util.Comparator.comparingInt(Course::getStartPeriod));
             weekInfo.setValue("第 " + week + " 周 ▾");
             String[] dates = new String[8];
             for (int d = 1; d <= 7; d++) {
-                dates[d] = DateUtils.formatDateShort(activeSemester.getStartDate(), week, d);
+                dates[d] = special(week,d) + DateUtils.formatDateShort(activeSemester.getStartDate(), week, d);
             }
             headerDates.setValue(dates);
         } else {
@@ -165,7 +186,7 @@ public class TimetableViewModel extends AndroidViewModel {
         }
 
         boolean showOffWeek = PreferenceUtils.showOffWeek(getApplication());
-        for (Course course : allCourses) {
+        for (Course course : visibleCourses) {
             int day = course.getDayOfWeek();
             int start = course.getStartPeriod();
             if (day < 1 || day > 7 || !io.github.link571.timetable.util.ScheduleRules.validSpan(
@@ -199,7 +220,7 @@ public class TimetableViewModel extends AndroidViewModel {
         int minute = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
         String[] times = PreferenceUtils.getPeriodTimes(getApplication());
         int count = 0;
-        for (Course c : allCourses) {
+        for (Course c : visibleCourses) {
             if (!c.getWeekPattern().contains(currentWeek.getValue())
                     || !io.github.link571.timetable.util.ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), times.length)) continue;
             count++;

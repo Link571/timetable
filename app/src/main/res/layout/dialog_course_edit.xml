@@ -179,6 +179,14 @@
                     android:layout_marginTop="8dp"
                     android:visibility="gone"
                     app:chipSpacing="6dp" />
+                <LinearLayout android:id="@+id/more_slots"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/add_slot" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:text="@string/add_time_slot" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

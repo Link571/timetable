@@ -98,7 +98,7 @@ public class TimetableFragment extends Fragment {
                         dialog.dismiss();
                     }).show();
         });
-        binding.scanImport.setOnClickListener(v -> io.github.link571.timetable.recognition.ScanActivity.open(requireContext()));
+        binding.gridImport.setOnClickListener(v -> io.github.link571.timetable.recognition.ScanActivity.open(requireContext()));
         binding.tvEmpty.setOnClickListener(v -> createSemester());
         binding.weekViewport.addOnLayoutChangeListener((v,l,top,r,b,ol,ot,or,ob) -> {
             if (r - l != or - ol) render();
@@ -179,8 +179,6 @@ public class TimetableFragment extends Fragment {
                 }
 
                 binding.timetableContainer.setTranslationX(dx);
-                float absDx = Math.abs(dx);
-                binding.timetableContainer.setAlpha(1f - Math.min(absDx / Math.max(1, binding.weekViewport.getWidth()), 1f) * 0.15f);
             }
 
             @Override
@@ -196,7 +194,7 @@ public class TimetableFragment extends Fragment {
         });
 
         // FAB 添加课程（不预设星期和节次）
-        binding.fabAddCourse.setOnClickListener(v -> {
+        binding.gridAddCourse.setOnClickListener(v -> {
             if (viewModel.semester() == null) createSemester();
             else edit(null, 0, 0);
         });
@@ -294,8 +292,18 @@ public class TimetableFragment extends Fragment {
         CourseEditDialogFragment.newInstance(course, day, period).show(getParentFragmentManager(), "CourseEditDialog");
     }
 
+    private TimetableAdapter adapter;
+
+    private boolean pendingRender;
+    private long renderedMinute;
+    private java.util.Map<String, ?> lastStyle;
+    private int lastAccent;
+
     private void render() {
         if (binding == null || viewModel == null) return;
+        pendingRender = isHidden();
+        if (pendingRender) return;
+        renderedMinute = System.currentTimeMillis() / 60000;
         io.github.link571.timetable.data.model.Semester semester = viewModel.semester();
         boolean ready = semester != null;
         binding.weekViewport.setVisibility(ready ? View.VISIBLE : View.GONE);
@@ -319,11 +327,24 @@ public class TimetableFragment extends Fragment {
         binding.prev.setAlpha(week == 1 ? .3f : 1f);
         binding.next.setAlpha(week == semester.getTotalWeeks() ? .3f : 1f);
         int days = PreferenceUtils.getWeekMode(requireContext()) == PreferenceUtils.WEEK_MODE_WEEKEND ? 7 : 5;
-        TimetableAdapter adapter = new TimetableAdapter(requireContext(), (day, period, course) -> {
-            if (day == 0 || course == null) edit(course, day, period);
-            else CourseSlotDialogFragment.newInstance(day, period, week).show(getParentFragmentManager(), "CourseSlotDialog");
-        });
+        if (!viewModel.special(week,6).isEmpty() || !viewModel.special(week,7).isEmpty()) days = 7;
+        if (adapter == null) adapter = new TimetableAdapter(requireContext(), this::openSlot);
         adapter.render(binding, viewModel.getGridData().getValue(), viewModel.getHeaderDates().getValue(), viewModel.today(), days, week);
+    }
+
+    private void openSlot(int day, int period, io.github.link571.timetable.data.model.Course course) {
+        int week = viewModel.getCurrentWeek().getValue();
+        String special = viewModel.special(week, day == 0 ? course.getDayOfWeek() : day);
+        if (!special.isEmpty()) {
+            String message = special.equals("停课") ? "当天已停课" : "当天按指定日期的原课表上课";
+            if (course != null) message += "\n" + course.getName() + " · " + course.getClassroom();
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(special).setMessage(message + "\n可在设置 → 特殊日期安排中调整。")
+                    .setPositiveButton(android.R.string.ok, null).show();
+            return;
+        }
+        if (day == 0 || course == null) edit(course, day, period);
+        else CourseSlotDialogFragment.newInstance(day, period, week).show(getParentFragmentManager(), "CourseSlotDialog");
     }
 
     private long lastDate;
@@ -331,17 +352,30 @@ public class TimetableFragment extends Fragment {
         @Override public void run() {
             if (binding == null) return;
             long date = io.github.link571.timetable.util.DateUtils.getTodayStart();
-            if (lastDate != 0 && date != lastDate) viewModel.showToday();
+            if (lastDate != date && viewModel.semester() != null) viewModel.showToday();
+            else render();
             lastDate = date;
-            render();
             binding.getRoot().postDelayed(this, 60000 - System.currentTimeMillis() % 60000);
         }
     };
 
     @Override public void onResume() {
         super.onResume();
-        viewModel.refreshGrid();
-        tick.run();
+        io.github.link571.timetable.ui.settings.GridStyle.applyBackground(binding.wallpaper);
+        long date = io.github.link571.timetable.util.DateUtils.getTodayStart();
+        if (lastDate != 0 && lastDate != date && viewModel.semester() != null) viewModel.showToday();
+        java.util.Map<String, ?> style = requireContext().getSharedPreferences("grid_style", 0).getAll();
+        int accent = PreferenceUtils.getThemeColor(requireContext());
+        if (lastStyle != null && (!style.equals(lastStyle) || accent != lastAccent)) {
+            adapter = null;
+            pendingRender = true;
+        }
+        lastStyle = style;
+        lastAccent = accent;
+        if (viewModel.specialDaysChanged()) viewModel.refreshGrid();
+        else if (pendingRender || renderedMinute != System.currentTimeMillis() / 60000) render();
+        lastDate = date;
+        binding.getRoot().postDelayed(tick, 60000 - System.currentTimeMillis() % 60000);
     }
 
     @Override public void onPause() {
@@ -357,6 +391,7 @@ public class TimetableFragment extends Fragment {
             getContext().getSharedPreferences("timetable_prefs", android.content.Context.MODE_PRIVATE)
                 .unregisterOnSharedPreferenceChangeListener(prefsListener);
         }
+        adapter = null;
         binding = null;
         super.onDestroyView();
     }

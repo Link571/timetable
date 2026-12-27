@@ -53,13 +53,14 @@ public class NotificationHelper {
         long next = Long.MAX_VALUE;
         long advance = PreferenceUtils.getReminderMinutes(context) * 60000L;
         String[] times = PreferenceUtils.getPeriodTimes(context);
-        for (Course course : courses) {
-            int period = course.getStartPeriod();
-            if (!ScheduleRules.validSpan(period, course.getDuration(), times.length)) continue;
-            int minutes = ScheduleRules.minutes(times[period - 1].split("-")[0]);
-            if (minutes < 0) continue;
-            for (int week : course.getWeekPattern()) {
-                if (week < 1 || week > semester.getTotalWeeks()) continue;
+        SpecialDays days = SpecialDays.load(context, semester);
+        for (int week = 1; week <= semester.getTotalWeeks(); week++) {
+            for (Course course : days.week(courses, week)) {
+                if (!course.getWeekPattern().contains(week)) continue;
+                int period = course.getStartPeriod();
+                if (!ScheduleRules.validSpan(period, course.getDuration(), times.length)) continue;
+                int minutes = ScheduleRules.minutes(times[period - 1].split("-")[0]);
+                if (minutes < 0) continue;
                 java.util.Calendar start = DateUtils.getDateForDay(semester.getStartDate(), week, course.getDayOfWeek());
                 start.set(java.util.Calendar.HOUR_OF_DAY, minutes / 60);
                 start.set(java.util.Calendar.MINUTE, minutes % 60);

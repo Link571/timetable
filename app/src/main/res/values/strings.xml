@@ -49,7 +49,7 @@
     <string name="license_close">关闭</string>
     <string name="license_unavailable">无法读取开源协议</string>
     <string name="about_title">关于</string>
-    <string name="about_desc">基于 Android Room + Navigation Component</string>
+    <string name="about_desc">基于 Android Room + FragmentManager</string>
 
     <string name="save">保存</string>
     <string name="cancel">取消</string>

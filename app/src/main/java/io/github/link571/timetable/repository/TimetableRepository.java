@@ -59,8 +59,15 @@ public class TimetableRepository {
 
     // --- Semester operations ---
 
+    // Share Room observers while both tabs display the same semester.
+    private LiveData<Semester> activeTerm;
+    private LiveData<List<Course>> termCourses;
+    private int termId;
+
+    @androidx.annotation.MainThread
     public LiveData<Semester> getActiveSemester() {
-        return semesterDao.getActiveSemester();
+        if (activeTerm == null || !activeTerm.hasActiveObservers()) activeTerm = semesterDao.getActiveSemester();
+        return activeTerm;
     }
 
     public Semester getActiveSemesterSync() {
@@ -120,13 +127,19 @@ public class TimetableRepository {
             });
             afterScheduleAffectingChange();
             PreferenceUtils.forgetSchedule(appContext, semesterId);
+            io.github.link571.timetable.util.SpecialDays.forget(appContext, semesterId);
         });
     }
 
     // --- Course operations ---
 
+    @androidx.annotation.MainThread
     public LiveData<List<Course>> getCoursesBySemester(int semesterId) {
-        return courseDao.getCoursesBySemester(semesterId);
+        if (termCourses == null || termId != semesterId || !termCourses.hasActiveObservers()) {
+            termId = semesterId;
+            termCourses = courseDao.getCoursesBySemester(semesterId);
+        }
+        return termCourses;
     }
 
     public List<Course> getCoursesBySemesterSync(int semesterId) {
@@ -160,7 +173,7 @@ public class TimetableRepository {
         });
     }
 
-    public void saveCourse(Course draft, int occurrence, androidx.core.util.Consumer<Boolean> result) {
+    public void saveCourse(Course draft, List<Course> extras, int occurrence, androidx.core.util.Consumer<Boolean> result) {
         executor.execute(() -> {
             boolean saved = false;
             try {
@@ -172,8 +185,13 @@ public class TimetableRepository {
                             draft.setId(0);
                             courseDao.insert(draft);
                         });
-                    } else if (draft.getId() == 0) courseDao.insert(draft);
-                    else courseDao.update(draft);
+                    } else {
+                        db.runInTransaction(() -> {
+                            if (draft.getId() == 0) courseDao.insert(draft);
+                            else courseDao.update(draft);
+                            for (Course slot : extras) courseDao.insert(slot);
+                        });
+                    }
                     saved = true;
                 }
             } catch (RuntimeException error) {

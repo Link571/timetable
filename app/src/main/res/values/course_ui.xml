@@ -50,4 +50,17 @@
     <string name="period_tile">第%d节</string>
     <string name="period_span_summary">%1$s · 共%2$d节</string>
     <string name="period_clock_summary">%1$s　%2$s–%3$s</string>
+    <string name="add_time_slot">＋ 添加上课时间</string>
+    <string name="slot_summary">%1$s　%2$s　%3$s\n%4$s</string>
+    <string name="slot_clock">%1$s　第%2$d节　%3$s</string>
+    <string name="slot_weeks">上课周次　%1$s</string>
+    <string name="grid_adjustment">%1$s　%2$d%3$s</string>
+    <string name="special_date_value">%1$s　%2$s</string>
+    <string name="group_slot_count">%d 个时段</string>
+    <string name="group_slot_detail">%1$s　·　%2$s</string>
+    <string name="group_slot_hours">%1$s–%2$s</string>
+    <string name="edit_group_slot">编辑上课时段</string>
+    <string name="delete_group_slot">删除时段</string>
+    <string name="save_group_slot">保存时段</string>
+    <string name="confirm_group_slot">仅删除当前上课时段？其他时段将保留。</string>
 </resources>

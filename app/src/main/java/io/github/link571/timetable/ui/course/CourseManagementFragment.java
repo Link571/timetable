@@ -31,19 +31,14 @@ public class CourseManagementFragment extends Fragment {
     private boolean hasSemester;
 
     private void filter() {
-        java.util.List<Course> all = viewModel.getAllCourses().getValue();
+        java.util.List<CourseGroup> all = viewModel.getGroups().getValue();
         if (all == null) return;
-        String query = binding.search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT);
-        java.util.List<Course> matches = new java.util.ArrayList<>();
-        for (Course c : all) {
-            String fields = c.getName() + " " + c.getClassroom() + " " + (c.getTeacher() == null ? "" : c.getTeacher())
-                    + " " + io.github.link571.timetable.util.WeekPatternUtils.getDayName(c.getDayOfWeek());
-            if (fields.toLowerCase(java.util.Locale.ROOT).contains(query)) matches.add(c);
-        }
+        String query = binding.search.getText().toString().trim();
+        java.util.List<CourseGroup> matches = CourseGroup.search(all, query);
         adapter.submitList(matches);
         binding.courseCount.setText(getString(query.isEmpty() ? R.string.course_count : R.string.course_matches, matches.size()));
-        binding.tvEmpty.setText(query.isEmpty() ? io.github.link571.timetable.R.string.empty_course_list : io.github.link571.timetable.R.string.no_results);
-        binding.tvEmpty.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
+        binding.emptyCourses.setText(query.isEmpty() ? io.github.link571.timetable.R.string.empty_course_list : io.github.link571.timetable.R.string.no_results);
+        binding.emptyCourses.setVisibility(matches.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
     @Nullable
@@ -74,8 +69,9 @@ public class CourseManagementFragment extends Fragment {
         super.onViewCreated(view, savedInstanceState);
         viewModel = new ViewModelProvider(this).get(CourseManagementViewModel.class);
 
-        adapter = new CourseAdapter(course -> {
+        adapter = new CourseAdapter((course, grouped) -> {
             CourseEditDialogFragment dialog = CourseEditDialogFragment.newInstance(course, 0, 0);
+            if (grouped) dialog.requireArguments().putBoolean(CourseEditDialogFragment.ARG_GROUPED, true);
             dialog.show(getParentFragmentManager(), "CourseEditDialog");
         });
         int columns = getResources().getInteger(io.github.link571.timetable.R.integer.course_columns);
@@ -85,6 +81,13 @@ public class CourseManagementFragment extends Fragment {
         // Swipe to delete
         new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
             @Override
+            public int getSwipeDirs(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder holder) {
+                int position = holder.getAdapterPosition();
+                if (position == RecyclerView.NO_POSITION || adapter.singleCourse(position) == null) return 0;
+                return super.getSwipeDirs(recyclerView, holder);
+            }
+
+            @Override
             public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder,
                                   @NonNull RecyclerView.ViewHolder target) { return false; }
 
@@ -92,7 +95,11 @@ public class CourseManagementFragment extends Fragment {
             public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
                 int position = viewHolder.getAdapterPosition();
                 if (position == RecyclerView.NO_POSITION) return;
-                Course course = adapter.getCourseAt(position);
+                Course course = adapter.singleCourse(position);
+                if (course == null) {
+                    adapter.notifyItemChanged(position);
+                    return;
+                }
                 viewModel.deleteCourse(course);
                 showUndo(course);
             }
@@ -113,7 +120,7 @@ public class CourseManagementFragment extends Fragment {
             public void onTextChanged(CharSequence s, int start, int before, int count) {}
             public void afterTextChanged(android.text.Editable s) { filter(); }
         });
-        viewModel.getAllCourses().observe(getViewLifecycleOwner(), courses -> filter());
+        viewModel.getGroups().observe(getViewLifecycleOwner(), courses -> filter());
 
         viewModel.getActiveSemester().observe(getViewLifecycleOwner(), semester -> {
             hasSemester = semester != null;
@@ -121,6 +128,11 @@ public class CourseManagementFragment extends Fragment {
                 adapter.setTotalWeeks(semester.getTotalWeeks());
             }
         });
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        adapter.refreshTimes(requireContext());
     }
 
     private void showUndo(Course course) {

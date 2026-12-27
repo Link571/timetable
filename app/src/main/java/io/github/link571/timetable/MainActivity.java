@@ -12,9 +12,14 @@ import io.github.link571.timetable.util.PreferenceUtils;
 import io.github.link571.timetable.databinding.ActivityMainBinding;
 import io.github.link571.timetable.util.NotificationHelper;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.navigation.NavController;
-import androidx.navigation.Navigation;
-import androidx.navigation.ui.NavigationUI;
+import androidx.activity.OnBackPressedCallback;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
+import androidx.fragment.app.FragmentTransaction;
+import androidx.lifecycle.Lifecycle;
+import io.github.link571.timetable.ui.course.CourseManagementFragment;
+import io.github.link571.timetable.ui.settings.SettingsFragment;
+import io.github.link571.timetable.ui.timetable.TimetableFragment;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -48,14 +53,59 @@ public class MainActivity extends AppCompatActivity {
         NotificationHelper.createNotificationChannel(this);
         io.github.link571.timetable.repository.TimetableRepository.getInstance(this).refreshSchedule();
 
-        NavController navController = Navigation.findNavController(this, R.id.nav_host_fragment_activity_main);
-        NavigationUI.setupWithNavController(binding.navView, navController);
+        getOnBackPressedDispatcher().addCallback(this, returnHome);
+        binding.navView.setOnItemSelectedListener(item -> showTab(item.getItemId()));
+        binding.navView.setSelectedItemId(savedInstanceState == null ? R.id.navigation_home
+                : savedInstanceState.getInt("selectedTab", R.id.navigation_home));
         ViewCompat.setOnApplyWindowInsetsListener(binding.barHost, (v, insets) -> {
             androidx.core.graphics.Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(bars.left, 0, bars.right, bars.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
         applyAppearance();
+    }
+
+    private final OnBackPressedCallback returnHome = new OnBackPressedCallback(false) {
+        @Override public void handleOnBackPressed() {
+            binding.navView.setSelectedItemId(R.id.navigation_home);
+        }
+    };
+
+    // Keep at most the three visited tabs. FragmentManager restores them after recreation.
+    private boolean showTab(int id) {
+        FragmentManager manager = getSupportFragmentManager();
+        if (manager.isStateSaved()) return false;
+        Fragment current = manager.getPrimaryNavigationFragment();
+        String tag = "tab:" + id;
+        Fragment next = manager.findFragmentByTag(tag);
+        returnHome.setEnabled(id != R.id.navigation_home);
+        if (next != null && next == current) return true;
+        FragmentTransaction tx = manager.beginTransaction().setReorderingAllowed(true);
+        if (current != null) {
+            View focus = getCurrentFocus();
+            if (focus instanceof android.widget.EditText) {
+                getSystemService(android.view.inputmethod.InputMethodManager.class)
+                        .hideSoftInputFromWindow(focus.getWindowToken(), 0);
+                focus.clearFocus();
+            }
+            tx.hide(current).setMaxLifecycle(current, Lifecycle.State.STARTED);
+        }
+        if (next == null) {
+            if (id == R.id.navigation_dashboard) next = new CourseManagementFragment();
+            else if (id == R.id.navigation_notifications) next = new SettingsFragment();
+            else next = new TimetableFragment();
+            tx.add(R.id.tab_container, next, tag);
+        } else {
+            tx.show(next);
+        }
+        tx.setMaxLifecycle(next, Lifecycle.State.RESUMED)
+                .setPrimaryNavigationFragment(next).commitNow();
+        return true;
+    }
+
+    @Override protected void onSaveInstanceState(@androidx.annotation.NonNull Bundle state) {
+        state.putInt("selectedTab", binding.navView.getSelectedItemId());
+        super.onSaveInstanceState(state);
     }
 
     private int nightMode() {

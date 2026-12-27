@@ -36,6 +36,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
 
     private static final String ARG_COURSE = "course";
     private static final String ARG_DAY = "day";
+    static final String ARG_GROUPED = "groupedSlot";
     private static final String ARG_PERIOD = "period";
 
     private DialogCourseEditBinding binding;
@@ -44,6 +45,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
     private Course existingCourse;
     private int presetDay;
     private int presetPeriod;
+    private final ArrayList<Course> slots = new ArrayList<>();
     private int startPeriod;
     private int duration;
     private int selectedColor;
@@ -120,8 +122,24 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             binding.chipAll.setChecked(true);
         }
 
+        if (savedInstanceState != null && savedInstanceState.getSerializable("extraSlots") instanceof List) {
+            slots.clear();
+            for (Object value : (List<?>)savedInstanceState.getSerializable("extraSlots"))
+                if (value instanceof Course) slots.add((Course)value);
+        }
+        binding.addSlot.setVisibility(occurrence > 0 ? View.GONE : View.VISIBLE);
+        binding.addSlot.setOnClickListener(v -> editSlot(null));
         binding.btnSave.setOnClickListener(v -> saveCourse());
         binding.btnDelete.setOnClickListener(v -> deleteCourse());
+        if (getArguments() != null && getArguments().getBoolean(ARG_GROUPED)) {
+            binding.formTitle.setText(R.string.edit_group_slot);
+            binding.btnDelete.setText(R.string.delete_group_slot);
+            binding.btnSave.setText(R.string.save_group_slot);
+            binding.btnDelete.setOnClickListener(v -> new MaterialAlertDialogBuilder(requireContext())
+                    .setMessage(R.string.confirm_group_slot)
+                    .setNegativeButton(android.R.string.cancel,null)
+                    .setPositiveButton(R.string.delete_group_slot,(d,i) -> deleteCourse()).show());
+        }
 
         binding.btnSave.setEnabled(false);
         executor.execute(() -> {
@@ -141,6 +159,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
                     selectColor(finalColor);
                 }
                 setupWeekChips(semester);
+                displaySlots();
 
                 if (existingCourse != null) {
                     fillExistingData(existingCourse, semester);
@@ -167,6 +186,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         super.onSaveInstanceState(outState);
         outState.putInt(ARG_PERIOD, startPeriod);
         outState.putInt("duration", duration);
+        outState.putSerializable("extraSlots", slots);
     }
 
     private void setupWeekChips(Semester semester) {
@@ -275,6 +295,51 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         }
     }
 
+    private void displaySlots() {
+        binding.moreSlots.removeAllViews();
+        if (editingSemester == null) return;
+        for (Course slot : slots) {
+            android.widget.Button row = new android.widget.Button(requireContext(),
+                    null, android.R.attr.borderlessButtonStyle);
+            int last = slot.getStartPeriod() + slot.getDuration() - 1;
+            String span = slot.getDuration() == 1 ? getString(R.string.period_number,last)
+                    : getString(R.string.period_range,slot.getStartPeriod(),last);
+            row.setAllCaps(false);
+            row.setText(getString(R.string.slot_summary,WeekPatternUtils.getDayName(slot.getDayOfWeek()),
+                    span,slot.getClassroom(),WeekPatternUtils.formatForDisplay(slot.getWeekPattern(), editingSemester.getTotalWeeks())));
+            row.setOnClickListener(v -> editSlot(slot));
+            binding.moreSlots.addView(row);
+        }
+    }
+
+    private void editSlot(Course previous) {
+        if (editingSemester == null) return;
+        Course slot = previous == null ? new Course() : previous.copy();
+        if (previous == null) {
+            slot.setDayOfWeek((binding.spinnerDay.getSelectedItemPosition()+1)%7+1);
+            slot.setStartPeriod(startPeriod);
+            slot.setDuration(duration);
+            slot.setClassroom(binding.etClassroom.getText().toString().trim());
+            slot.setWeekPattern(selectedWeeks(editingSemester));
+        }
+        SlotDialog.show(requireContext(), slot, editingSemester.getTotalWeeks(), previous != null, result -> {
+            if (binding == null) return;
+            if (result == null) slots.remove(previous);
+            else if (previous == null) slots.add(result);
+            else slots.set(slots.indexOf(previous), result);
+            displaySlots();
+        });
+    }
+
+    private List<Integer> selectedWeeks(Semester semester) {
+        List<Integer> custom = new ArrayList<>();
+        for (int i = 0; i < binding.customWeekGroup.getChildCount(); i++) {
+            Chip chip = (Chip) binding.customWeekGroup.getChildAt(i);
+            if (chip.isChecked()) custom.add((Integer) chip.getTag());
+        }
+        return WeekPatternUtils.generatePattern(semester.getTotalWeeks(), selectedPatternType, custom);
+    }
+
     private void saveCourse() {
         String name = binding.etName.getText().toString().trim();
         String classroom = binding.etClassroom.getText().toString().trim();
@@ -298,12 +363,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             Toast.makeText(requireContext(), "连课超出当天最后一节", Toast.LENGTH_SHORT).show();
             return;
         }
-        List<Integer> custom = new ArrayList<>();
-        for (int i = 0; i < binding.customWeekGroup.getChildCount(); i++) {
-            Chip chip = (Chip) binding.customWeekGroup.getChildAt(i);
-            if (chip.isChecked()) custom.add((Integer) chip.getTag());
-        }
-        List<Integer> finalWeeks = WeekPatternUtils.generatePattern(semester.getTotalWeeks(), selectedPatternType, custom);
+        List<Integer> finalWeeks = selectedWeeks(semester);
         if (occurrence > 0) finalWeeks = Collections.singletonList(occurrence);
         if (finalWeeks.isEmpty()) {
             Toast.makeText(requireContext(), "请选择至少一周", Toast.LENGTH_SHORT).show();
@@ -321,14 +381,35 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         course.setColor(selectedColor);
         course.setSemesterId(semester.getId());
         course.setNotes(binding.etNotes.getText().toString().trim());
+        List<Course> extras = new ArrayList<>();
+        List<Course> batch = new ArrayList<>();
+        batch.add(course);
+        for (Course slot : slots) {
+            Course extra = course.copy();
+            extra.setId(0);
+            extra.setDayOfWeek(slot.getDayOfWeek());
+            extra.setClassroom(slot.getClassroom());
+            extra.setStartPeriod(slot.getStartPeriod());
+            extra.setDuration(slot.getDuration());
+            extra.setWeekPattern(slot.getWeekPattern());
+            if (!findConflicts(extra, batch).isEmpty()) {
+                Toast.makeText(requireContext(),"本次添加的上课时间重叠，请调整节次或周次",Toast.LENGTH_LONG).show();
+                return;
+            }
+            batch.add(extra);
+            extras.add(extra);
+        }
         View root = binding.getRoot();
         binding.btnSave.setEnabled(false);
         executor.execute(() -> {
-            List<Course> conflicts = findConflicts(course, repository.getCoursesBySemesterSync(semester.getId()));
+            List<Course> existing = new ArrayList<>(repository.getCoursesBySemesterSync(semester.getId()));
+            if (course.getId() != 0) existing.removeIf(c -> c.getId() == course.getId());
+            List<Course> conflicts = new ArrayList<>();
+            for (Course item : batch) conflicts.addAll(findConflicts(item, existing));
             main.post(() -> {
                 if (binding == null || binding.getRoot() != root || !isAdded() || isStateSaved()) return;
                 if (conflicts.isEmpty()) {
-                    doSaveCourse(course);
+                    doSaveCourse(course, extras);
                     return;
                 }
                 binding.btnSave.setEnabled(true);
@@ -338,7 +419,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
                         .setMessage(getString(R.string.course_conflict_message, course.getName(), other.getName(),
                                 WeekPatternUtils.getDayName(other.getDayOfWeek()), other.getStartPeriod(),
                                 other.getStartPeriod() + other.getDuration() - 1))
-                        .setPositiveButton("仍然保存", (d, w) -> doSaveCourse(course))
+                        .setPositiveButton("仍然保存", (d, w) -> doSaveCourse(course, extras))
                         .setNegativeButton("取消", null).show();
             });
         });
@@ -352,7 +433,6 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         List<Integer> newWeeks = newCourse.getWeekPattern();
 
         for (Course existing : allCourses) {
-            if (occurrence != -1 && existingCourse != null && existing.getId() == existingCourse.getId()) continue;
             if (existing.getDayOfWeek() != newDay) continue;
             int exStart = existing.getStartPeriod();
             int exEnd = exStart + existing.getDuration();
@@ -363,11 +443,11 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         return result;
     }
 
-    private void doSaveCourse(Course course) {
+    private void doSaveCourse(Course course, List<Course> extras) {
         if (binding == null) return;
         View root = binding.getRoot();
         binding.btnSave.setEnabled(false);
-        repository.saveCourse(course, occurrence, success -> {
+        repository.saveCourse(course, extras, occurrence, success -> {
             if (binding == null || binding.getRoot() != root || !isAdded()) return;
             if (success) dismissAllowingStateLoss();
             else {

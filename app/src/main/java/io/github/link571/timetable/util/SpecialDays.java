@@ -1,0 +1,78 @@
+package io.github.link571.timetable.util;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import io.github.link571.timetable.data.model.Course;
+import io.github.link571.timetable.data.model.Semester;
+import java.util.*;
+
+public final class SpecialDays {
+    // Civil date keys avoid shifts when the device changes time zones.
+    public static int key(Calendar c) {
+        return c.get(Calendar.YEAR)*10000 + (c.get(Calendar.MONTH)+1)*100 + c.get(Calendar.DAY_OF_MONTH);
+    }
+
+    public static SharedPreferences prefs(Context context, Semester term) {
+        return context.getSharedPreferences("special_days_" + term.getId(), Context.MODE_PRIVATE);
+    }
+
+    public static void forget(Context context, int id) {
+        context.deleteSharedPreferences("special_days_" + id);
+    }
+
+    public static SpecialDays load(Context context, Semester term) {
+        return new SpecialDays(term, prefs(context, term).getAll());
+    }
+
+    private final Map<Integer,Integer> source = new HashMap<>();
+
+    public SpecialDays(Semester term, Map<String,?> rules) {
+        if (rules.isEmpty()) return;
+        Map<Integer,Integer> dates = new HashMap<>();
+        Calendar c = DateUtils.getDateForDay(term.getStartDate(),1,1);
+        for (int i=0; i<term.getTotalWeeks()*7; i++) {
+            dates.put(key(c), i);
+            c.add(Calendar.DATE,1);
+        }
+        for (Map.Entry<String,?> entry : rules.entrySet()) {
+            String[] range = entry.getKey().split("-");
+            int first = Integer.parseInt(range[0]), last = Integer.parseInt(range[1]);
+            int from = (Integer)entry.getValue();
+            Integer replacement = from == 0 ? Integer.valueOf(-1) : dates.get(from);
+            if (replacement == null) continue;
+            for (Map.Entry<Integer,Integer> date : dates.entrySet()) {
+                if (date.getKey() >= first && date.getKey() <= last)
+                    source.put(date.getValue(), replacement);
+            }
+        }
+    }
+
+    public String label(int week, int day) {
+        Integer from = source.get((week-1)*7+day-1);
+        return from == null ? "" : from < 0 ? "停课" : "补课";
+    }
+
+    // Read from the original teaching week even if the source day is itself cancelled.
+    public List<Course> week(List<Course> all, int week) {
+        if (source.isEmpty()) return all;
+        boolean changed = false;
+        for (int i=0; i<7; i++) changed |= source.containsKey((week-1)*7+i);
+        if (!changed) return all;
+        List<Course> result = new ArrayList<>();
+        for (int day=1; day<=7; day++) {
+            Integer from = source.get((week-1)*7+day-1);
+            if (from != null && from < 0) continue;
+            for (Course c : all) {
+                if (from == null) {
+                    if (c.getDayOfWeek() == day) result.add(c);
+                } else if (c.getDayOfWeek() == from%7+1 && c.getWeekPattern().contains(from/7+1)) {
+                    Course copy = c.copy();
+                    copy.setDayOfWeek(day);
+                    copy.setWeekPattern(Collections.singletonList(week));
+                    result.add(copy);
+                }
+            }
+        }
+        return result;
+    }
+}
