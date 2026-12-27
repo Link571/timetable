@@ -1,5 +1,7 @@
 # 课程表 · Timetable
 
+[![Android CI](https://github.com/Link571/timetable/actions/workflows/android.yml/badge.svg?branch=master)](https://github.com/Link571/timetable/actions/workflows/android.yml)
+
 一款面向学生的 Android 课程表应用。打开首页就能看到正在上的课，或者下一节课的时间和教室。课程数据保存在本机，无需注册账号。
 
 **v2.3.1** · Android 7.0 及以上 · Java · Room · Material 3
