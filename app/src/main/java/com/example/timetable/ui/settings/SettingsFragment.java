@@ -36,6 +36,10 @@ import com.example.timetable.util.DateUtils;
 import com.example.timetable.util.NotificationHelper;
 import com.example.timetable.util.PreferenceUtils;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
 import com.example.timetable.databinding.ItemSemesterBinding;
 import java.text.SimpleDateFormat;
@@ -46,6 +50,7 @@ import java.util.Locale;
 public class SettingsFragment extends Fragment {
 
     private SettingsScreenBinding binding;
+    private Runnable widgetFallback;
     private int selectedMenu;
     private int menuScroll;
     private final androidx.activity.OnBackPressedCallback detailBack =
@@ -72,6 +77,7 @@ public class SettingsFragment extends Fragment {
     }
 
     private void showPage(int menuId) {
+        cancelWidgetFallback();
         boolean split = getResources().getBoolean(R.bool.settings_two_pane);
         if (selectedMenu != 0) {
             View previous = binding.settingsMenu.findViewById(selectedMenu);
@@ -179,6 +185,7 @@ public class SettingsFragment extends Fragment {
 
         setupMenu(savedInstanceState);
         binding.panelTransfer.transferActions.setClipToOutline(true);
+        binding.panelTransfer.scanImport.setOnClickListener(v -> com.example.timetable.recognition.ScanActivity.open(requireContext()));
         binding.panelTransfer.actionCopy.setOnClickListener(v -> transfer(0, null));
         binding.panelTransfer.actionExport.setOnClickListener(v -> exportFile.launch("timetable.json"));
         binding.panelTransfer.actionImport.setOnClickListener(v ->
@@ -187,13 +194,16 @@ public class SettingsFragment extends Fragment {
         setupThemeColorPicker();
         setupWeekModeToggle();
         setupFonts(savedInstanceState);
-        binding.panelWidgets.pinToday.setOnClickListener(v -> pinWidget(Period.TODAY));
-        binding.panelWidgets.pinTomorrow.setOnClickListener(v -> pinWidget(Period.TOMORROW));
-        binding.panelWidgets.pinWeek.setOnClickListener(v -> pinWidget(Period.WEEK));
+        bindWidget(binding.panelWidgets.pinToday, binding.panelWidgets.addToday, Period.TODAY);
+        bindWidget(binding.panelWidgets.pinTomorrow, binding.panelWidgets.addTomorrow, Period.TOMORROW);
+        bindWidget(binding.panelWidgets.pinWeek, binding.panelWidgets.addWeek, Period.WEEK);
+        binding.panelWidgets.widgetHelp.setOnClickListener(v -> showWidgetHelp());
 
         // 动态设置版本号
         binding.tvAppVersion.setText(getString(R.string.app_version, BuildConfig.VERSION_NAME));
+        binding.githubAddress.setText(GitHubRelease.REPOSITORY.substring("https://".length()));
         binding.githubRepo.setOnClickListener(v -> openLink(GitHubRelease.REPOSITORY));
+        binding.openLicense.setOnClickListener(v -> showLicense());
         binding.checkUpdates.setOnClickListener(v -> viewModel.checkUpdates());
         viewModel.getUpdate().observe(getViewLifecycleOwner(), this::showUpdate);
 
@@ -257,6 +267,24 @@ public class SettingsFragment extends Fragment {
             startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
         } catch (android.content.ActivityNotFoundException | SecurityException e) {
             Toast.makeText(requireContext(), R.string.no_browser, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void showLicense() {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                requireContext().getAssets().open("LICENSE"), StandardCharsets.UTF_8))) {
+            StringBuilder text = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                text.append(line).append('\n');
+            }
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.open_source_license)
+                    .setMessage(text.toString().trim())
+                    .setPositiveButton(R.string.license_close, null)
+                    .show();
+        } catch (IOException e) {
+            Toast.makeText(requireContext(), R.string.license_unavailable, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -442,11 +470,73 @@ public class SettingsFragment extends Fragment {
         }
     }
 
+    private void bindWidget(View row, View button, Period period) {
+        View.OnClickListener listener = v -> pinWidget(period);
+        row.setOnClickListener(listener);
+        button.setOnClickListener(listener);
+    }
+
     private void pinWidget(Period period) {
-        if (!period.pin(requireContext())) {
-            new MaterialAlertDialogBuilder(requireContext()).setTitle(R.string.widget_name)
-                    .setMessage(R.string.widget_manual).setPositiveButton(android.R.string.ok, null).show();
+        cancelWidgetFallback();
+        int count = widgetCount(period);
+        try {
+            if (period.pin(requireContext())) {
+                Toast.makeText(requireContext(), getString(R.string.widget_pending,
+                        getString(period.title)), Toast.LENGTH_SHORT).show();
+                monitorWidgetRequest(period, count);
+                return;
+            }
+        } catch (RuntimeException error) {
+            android.util.Log.w("WidgetPin", "Launcher rejected widget request", error);
         }
+        showWidgetHelp();
+    }
+
+    private int widgetCount(Period period) {
+        try {
+            return period.count(requireContext());
+        } catch (RuntimeException error) {
+            android.util.Log.w("WidgetPin", "Cannot query installed widgets", error);
+            return -1;
+        }
+    }
+
+    // Some launchers accept the request but never open the confirmation screen.
+    private void monitorWidgetRequest(Period period, int previousCount) {
+        widgetFallback = () -> {
+            widgetFallback = null;
+            if (isResumed() && binding != null && binding.panelWidgets.getRoot().isShown()
+                    && binding.getRoot().hasWindowFocus() && widgetCount(period) <= previousCount) {
+                showWidgetHelp();
+            }
+        };
+        binding.getRoot().postDelayed(widgetFallback, 2000);
+    }
+
+    private void cancelWidgetFallback() {
+        if (widgetFallback == null) return;
+        binding.getRoot().removeCallbacks(widgetFallback);
+        widgetFallback = null;
+    }
+
+    @Override public void onPause() {
+        cancelWidgetFallback();
+        super.onPause();
+    }
+
+    private void showWidgetHelp() {
+        cancelWidgetFallback();
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.widget_manual_title)
+                .setMessage(R.string.widget_manual)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.widget_home, (dialog, which) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME));
+                    } catch (android.content.ActivityNotFoundException | SecurityException error) {
+                        Toast.makeText(requireContext(), R.string.widget_manual, Toast.LENGTH_LONG).show();
+                    }
+                }).show();
     }
 
     private int fontChoice() {
@@ -520,6 +610,7 @@ public class SettingsFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        cancelWidgetFallback();
         super.onDestroyView();
         binding = null;
     }

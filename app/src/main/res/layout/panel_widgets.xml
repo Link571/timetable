@@ -12,8 +12,11 @@
             <TextView style="@style/CourseHeading" android:text="@string/widget_today_title" />
             <TextView style="@style/SemesterHint" android:text="@string/widget_today_hint" />
         </LinearLayout>
-        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null"
-            android:layout_marginStart="6dp" android:src="@drawable/ic_add" app:tint="?attr/colorPrimary" />
+        <ImageButton android:id="@+id/add_today"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:contentDescription="@string/widget_add_today"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_add" app:tint="?attr/colorPrimary" />
     </LinearLayout>
     <LinearLayout android:id="@+id/pin_tomorrow" style="@style/SettingsRow"
         android:padding="16dp" android:layout_marginBottom="12dp" android:focusable="true"
@@ -25,8 +28,11 @@
             <TextView style="@style/CourseHeading" android:text="@string/widget_tomorrow" />
             <TextView style="@style/SemesterHint" android:text="@string/widget_tomorrow_hint" />
         </LinearLayout>
-        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null"
-            android:layout_marginStart="6dp" android:src="@drawable/ic_add" app:tint="?attr/colorPrimary" />
+        <ImageButton android:id="@+id/add_tomorrow"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:contentDescription="@string/widget_add_tomorrow"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_add" app:tint="?attr/colorPrimary" />
     </LinearLayout>
     <LinearLayout android:id="@+id/pin_week" style="@style/SettingsRow"
         android:padding="16dp" android:layout_marginBottom="12dp" android:focusable="true"
@@ -38,9 +44,16 @@
             <TextView style="@style/CourseHeading" android:text="@string/widget_week" />
             <TextView style="@style/SemesterHint" android:text="@string/widget_week_hint" />
         </LinearLayout>
-        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:contentDescription="@null"
-            android:layout_marginStart="6dp" android:src="@drawable/ic_add" app:tint="?attr/colorPrimary" />
+        <ImageButton android:id="@+id/add_week"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:contentDescription="@string/widget_add_week"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:src="@drawable/ic_add" app:tint="?attr/colorPrimary" />
     </LinearLayout>
     <TextView style="@style/SemesterHint" android:layout_marginStart="12dp"
         android:layout_marginEnd="12dp" android:text="@string/widget_guide" />
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/widget_help" style="@style/Widget.MaterialComponents.Button.TextButton"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:text="@string/widget_help" />
 </LinearLayout>

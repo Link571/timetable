@@ -12,7 +12,10 @@ navigationFragment = "2.6.0"
 navigationUi = "2.6.0"
 room = "2.6.1"
 
+mlkitChinese = "16.0.1"
+
 [libraries]
+mlkit-chinese = { group = "com.google.mlkit", name = "text-recognition-chinese", version.ref = "mlkitChinese" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "junitVersion" }
 espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }

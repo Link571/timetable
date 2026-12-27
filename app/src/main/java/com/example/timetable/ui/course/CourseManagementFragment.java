@@ -98,6 +98,7 @@ public class CourseManagementFragment extends Fragment {
             }
         }).attachToRecyclerView(binding.rvCourseList);
 
+        binding.scanImport.setOnClickListener(v -> com.example.timetable.recognition.ScanActivity.open(requireContext()));
         binding.fabAddCourse.setOnClickListener(v -> {
             if (!hasSemester) {
                 AddSemesterDialog.show(this);

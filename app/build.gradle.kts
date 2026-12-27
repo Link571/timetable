@@ -2,6 +2,15 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+val packageProjectLicense by tasks.registering(Sync::class) {
+    from(rootProject.file("LICENSE"))
+    into(layout.buildDirectory.dir("generated/projectLicense"))
+}
+
+tasks.named("preBuild") {
+    dependsOn(packageProjectLicense)
+}
+
 android {
     namespace = "com.example.timetable"
     compileSdk = 35
@@ -11,8 +20,8 @@ android {
         applicationId = "com.example.timetable"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "v2.2.0"
+        versionCode = 8
+        versionName = "v2.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {
@@ -21,6 +30,9 @@ android {
             }
         }
     }
+
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/projectLicense"))
+    sourceSets.getByName("androidTest").assets.srcDir("../docs/screenshots")
 
     buildTypes {
         debug {
@@ -49,6 +61,7 @@ android {
 
 dependencies {
 
+    implementation(libs.mlkit.chinese)
     implementation(libs.appcompat)
     implementation(libs.material)
     implementation(libs.constraintlayout)

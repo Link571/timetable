@@ -28,7 +28,7 @@ public class TimetableWidgetProvider extends AppWidgetProvider {
         WEEK(Week.class, R.string.widget_week, R.string.widget_week_empty);
 
         final Class<? extends TimetableWidgetProvider> provider;
-        final int title;
+        public final int title;
         final int empty;
 
         Period(Class<? extends TimetableWidgetProvider> provider, int title, int empty) {
@@ -37,11 +37,15 @@ public class TimetableWidgetProvider extends AppWidgetProvider {
             this.empty = empty;
         }
 
+        public int count(Context context) {
+            return AppWidgetManager.getInstance(context)
+                    .getAppWidgetIds(new ComponentName(context, provider)).length;
+        }
+
         public boolean pin(Context context) {
             if (Build.VERSION.SDK_INT < 26) return false;
-            AppWidgetManager manager = AppWidgetManager.getInstance(context);
-            return manager.isRequestPinAppWidgetSupported()
-                    && manager.requestPinAppWidget(new ComponentName(context, provider), null, null);
+            return AppWidgetManager.getInstance(context)
+                    .requestPinAppWidget(new ComponentName(context, provider), null, null);
         }
 
         Calendar date() {

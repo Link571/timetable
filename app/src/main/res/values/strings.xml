@@ -45,6 +45,9 @@
 
     <string name="week_mode_saved">显示模式已保存，切换到课表页即可查看</string>
 
+    <string name="open_source_license">开源协议</string>
+    <string name="license_close">关闭</string>
+    <string name="license_unavailable">无法读取开源协议</string>
     <string name="about_title">关于</string>
     <string name="about_desc">基于 Android Room + Navigation Component</string>
 
@@ -101,4 +104,9 @@
     <string name="week_display">第%d周</string>
     <string name="course_deleted">已删除「%s」</string>
     <string name="undo_delete">撤销</string>
+    <string name="scan_title">截图智能识别</string>
+
+    <string name="scan_note">从图片提取课程，在本机核对后导入</string>
+    <string name="scan_sunday">第一列是星期日</string>
+    <string name="scan_pair">每行对应两节课（01–02、03–04…）</string>
 </resources>

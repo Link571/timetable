@@ -312,9 +312,48 @@
                     android:textColor="@color/text_secondary" />
                 <View style="@style/PreferenceDivider" android:layout_marginStart="0dp"
                     android:layout_marginEnd="0dp" android:layout_marginTop="16dp" />
-                <TextView android:id="@+id/github_repo" style="@style/PreferenceEntry"
+                <LinearLayout
+                    android:id="@+id/github_repo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/settings_entry"
+                    android:focusable="true"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginEnd="8dp"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/github_repo"
+                            android:textColor="@color/text_primary"
+                            android:textSize="17sp" />
+                        <TextView
+                            android:id="@+id/github_address"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:textColor="@color/settings_icon"
+                            android:textDirection="ltr"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+                    <ImageView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_pref_next" />
+                </LinearLayout>
+                <View style="@style/PreferenceDivider" android:layout_marginStart="0dp"
+                    android:layout_marginEnd="0dp" />
+                <TextView android:id="@+id/open_license" style="@style/PreferenceEntry"
                     android:paddingStart="0dp" android:paddingEnd="0dp"
-                    android:text="@string/github_repo" />
+                    android:text="@string/open_source_license" />
                 <View style="@style/PreferenceDivider" android:layout_marginStart="0dp"
                     android:layout_marginEnd="0dp" />
                 <TextView android:id="@+id/check_updates" style="@style/PreferenceEntry"

@@ -98,6 +98,7 @@ public class TimetableFragment extends Fragment {
                         dialog.dismiss();
                     }).show();
         });
+        binding.scanImport.setOnClickListener(v -> com.example.timetable.recognition.ScanActivity.open(requireContext()));
         binding.tvEmpty.setOnClickListener(v -> createSemester());
         binding.weekViewport.addOnLayoutChangeListener((v,l,top,r,b,ol,ot,or,ob) -> {
             if (r - l != or - ol) render();
@@ -298,6 +299,7 @@ public class TimetableFragment extends Fragment {
         com.example.timetable.data.model.Semester semester = viewModel.semester();
         boolean ready = semester != null;
         binding.weekViewport.setVisibility(ready ? View.VISIBLE : View.GONE);
+        binding.emptyActions.setVisibility(ready ? View.GONE : View.VISIBLE);
         binding.tvEmpty.setVisibility(ready ? View.GONE : View.VISIBLE);
         binding.tvEmpty.setText("＋  创建第一个学期");
         binding.semesterLabel.setText(ready ? semester.getName() + "  ·  共 " + semester.getTotalWeeks() + " 周" : "欢迎使用课程表");

@@ -185,6 +185,20 @@ public class PreferenceUtils {
         editor.putInt(ACTIVE_ID, id).putString(PROFILE + id, snapshot(counts, times)).apply();
     }
 
+    public static synchronized int periodCountFor(Context context, int id) {
+        SharedPreferences prefs = getPrefs(context);
+        if (id == 0 || id == prefs.getInt(ACTIVE_ID, 0)) return getTotalPeriodCount(context);
+        String saved = prefs.getString(PROFILE + id, prefs.getString(PROFILE + 0, null));
+        if (saved == null) return getTotalPeriodCount(context);
+        try {
+            JSONArray values = new JSONArray(saved);
+            int n = values.getInt(0) + values.getInt(1) + values.getInt(2);
+            return n > 0 && n <= 30 && values.length() == n + 3 ? n : DEFAULT_PERIOD_TIMES.length;
+        } catch (JSONException invalid) {
+            return DEFAULT_PERIOD_TIMES.length;
+        }
+    }
+
     public static void forgetSchedule(Context context, int id) {
         getPrefs(context).edit().remove(PROFILE + id).apply();
     }

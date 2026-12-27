@@ -151,6 +151,54 @@ public class FirstRunNavigationTest {
         }
     }
 
+    @Test public void periodRangeSavesAndReopens() {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        AppDatabase db = AppDatabase.getInstance(context);
+        assumeTrue(db.semesterDao().getAllSemestersSync().isEmpty());
+        Semester term = new Semester();
+        term.setName("Period test");
+        term.setStartDate(System.currentTimeMillis());
+        term.setTotalWeeks(16);
+        term.setActive(true);
+        int id = (int) db.semesterDao().insert(term);
+        try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
+            scenario.onActivity(activity -> CourseEditDialogFragment.newInstance(null, 3, 2)
+                    .showNow(activity.getSupportFragmentManager(), "add"));
+            onView(withId(R.id.et_name)).perform(replaceText("Math"), closeSoftKeyboard());
+            onView(withId(R.id.et_classroom)).perform(replaceText("A101"), closeSoftKeyboard());
+            onView(withId(R.id.start_grid)).check((view, error) -> {
+                android.graphics.Rect bounds = new android.graphics.Rect(0, 0, view.getWidth(), view.getHeight());
+                view.requestRectangleOnScreen(bounds, true);
+                assertTrue(((android.view.ViewGroup) view).getChildAt(1).isSelected());
+            });
+            int last = PreferenceUtils.getTotalPeriodCount(context);
+            onView(withContentDescription(org.hamcrest.Matchers.startsWith(
+                    context.getString(R.string.period_start, last)))).perform(click());
+            onView(withId(R.id.end_grid)).check(matches(hasChildCount(1)));
+            onView(withContentDescription(org.hamcrest.Matchers.startsWith(
+                    context.getString(R.string.period_start, 3)))).perform(click());
+            onView(withId(R.id.end_grid)).check(matches(hasChildCount(4)));
+            onView(withId(R.id.period_summary)).check((view, error) ->
+                    view.requestRectangleOnScreen(new android.graphics.Rect(0, 0, view.getWidth(), view.getHeight()), true));
+            onView(withContentDescription(org.hamcrest.Matchers.startsWith(
+                    context.getString(R.string.period_end, 4)))).perform(click());
+            String[] times = PreferenceUtils.getPeriodTimes(context);
+            String clock = times[2].split("-")[0] + "–" + times[3].split("-")[1];
+            onView(withId(R.id.period_summary)).check(matches(withText(org.hamcrest.Matchers.containsString(clock))));
+            onView(withId(R.id.btn_save)).perform(click());
+            await(() -> db.courseDao().getCoursesBySemesterSync(id).size() == 1);
+            Course saved = db.courseDao().getCoursesBySemesterSync(id).get(0);
+            assertEquals(3, saved.getDayOfWeek());
+            assertEquals(3, saved.getStartPeriod());
+            assertEquals(2, saved.getDuration());
+            scenario.onActivity(activity -> CourseEditDialogFragment.newInstance(saved, 0, 0)
+                    .showNow(activity.getSupportFragmentManager(), "edit"));
+            onView(withId(R.id.period_summary)).check(matches(withText(org.hamcrest.Matchers.containsString(clock))));
+        } finally {
+            db.semesterDao().deleteById(id);
+        }
+    }
+
     @Test public void courseFormScrollsBackWithoutLosingDraft() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         AppDatabase db = AppDatabase.getInstance(context);

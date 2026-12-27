@@ -47,9 +47,16 @@
                 </ScrollView>
             </LinearLayout>
         </com.example.timetable.ui.widget.WeekSwipeLayout>
-        <TextView android:id="@+id/tv_empty" android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:gravity="center" android:textSize="18sp"
+        <LinearLayout android:id="@+id/empty_actions" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:gravity="center" android:visibility="gone" android:paddingBottom="64dp">
+        <TextView android:id="@+id/tv_empty" android:layout_width="match_parent" android:layout_height="56dp"
+            android:gravity="center" android:textSize="18sp"
             android:textColor="?attr/colorPrimary" android:visibility="gone" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/scan_import"
+                android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/scan_title" app:icon="@drawable/ic_scan_table" />
+        </LinearLayout>
     </LinearLayout>
 
 

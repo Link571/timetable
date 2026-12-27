@@ -11,6 +11,17 @@
     </LinearLayout>
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:background="@drawable/course_surface" android:orientation="vertical" android:id="@+id/transfer_actions">
+        <LinearLayout android:id="@+id/scan_import" style="@style/SemesterAction">
+            <ImageView style="@style/SemesterIcon" android:contentDescription="@null" android:src="@drawable/ic_scan_table" />
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/CourseHeading" android:textSize="16sp" android:text="@string/scan_title" />
+                <TextView style="@style/SemesterHint" android:text="@string/scan_note" />
+            </LinearLayout>
+            <ImageView android:layout_width="18dp" android:layout_height="18dp"
+                android:importantForAccessibility="no" android:src="@drawable/ic_pref_next" />
+        </LinearLayout>
+        <View style="@style/PreferenceDivider" />
         <LinearLayout android:id="@+id/action_copy" style="@style/SemesterAction">
             <ImageView style="@style/SemesterIcon" android:contentDescription="@null" android:src="@drawable/ic_archive_copy" />
             <LinearLayout android:layout_width="0dp" android:layout_weight="1"

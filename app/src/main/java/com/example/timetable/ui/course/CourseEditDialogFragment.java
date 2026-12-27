@@ -44,6 +44,8 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
     private Course existingCourse;
     private int presetDay;
     private int presetPeriod;
+    private int startPeriod;
+    private int duration;
     private int selectedColor;
     private String selectedPatternType = WeekPatternUtils.PRESET_ALL;
     private int occurrence;
@@ -101,13 +103,21 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         binding.formTitle.setText(existingCourse == null ? R.string.add_course
                 : occurrence == -1 ? R.string.course_copy_title : R.string.course_edit_title);
         setupDaySpinner();
-        setupPeriodPicker();
-        setupDurationPicker();
+        int day = existingCourse == null ? presetDay : existingCourse.getDayOfWeek();
+        if (day > 0) binding.spinnerDay.setSelection(day - 1);
+        startPeriod = existingCourse == null ? Math.max(1, presetPeriod) : existingCourse.getStartPeriod();
+        duration = existingCourse == null ? 1 : existingCourse.getDuration();
+        if (savedInstanceState != null) {
+            startPeriod = savedInstanceState.getInt(ARG_PERIOD, startPeriod);
+            duration = savedInstanceState.getInt("duration", duration);
+        }
+        new CoursePeriodPicker(binding, startPeriod, duration, (first, count) -> {
+            startPeriod = first;
+            duration = count;
+        });
         setupColorPicker();
         if (existingCourse == null) {
             binding.chipAll.setChecked(true);
-            if (presetDay > 0) binding.spinnerDay.setSelection(presetDay - 1);
-            if (presetPeriod > 0) binding.npStartPeriod.setValue(presetPeriod);
         }
 
         binding.btnSave.setOnClickListener(v -> saveCourse());
@@ -152,19 +162,11 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         binding.spinnerDay.setAdapter(adapter);
     }
 
-    private void setupPeriodPicker() {
-        int totalPeriods = PreferenceUtils.getTotalPeriodCount(requireContext());
-        binding.npStartPeriod.setMinValue(1);
-        binding.npStartPeriod.setMaxValue(totalPeriods);
-        binding.npStartPeriod.setValue(1);
-    }
-
-    private void setupDurationPicker() {
-        binding.npDuration.setMinValue(1);
-        binding.npDuration.setMaxValue(4);
-        binding.npDuration.setValue(1);
-        binding.npStartPeriod.setOnValueChangedListener((picker, oldValue, value) ->
-                binding.npDuration.setMaxValue(Math.min(4, picker.getMaxValue() - value + 1)));
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(ARG_PERIOD, startPeriod);
+        outState.putInt("duration", duration);
     }
 
     private void setupWeekChips(Semester semester) {
@@ -246,9 +248,6 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         binding.etName.setText(course.getName());
         binding.etTeacher.setText(course.getTeacher());
         binding.etClassroom.setText(course.getClassroom());
-        binding.spinnerDay.setSelection(course.getDayOfWeek() - 1);
-        binding.npStartPeriod.setValue(course.getStartPeriod());
-        binding.npDuration.setValue(course.getDuration());
         binding.etNotes.setText(course.getNotes());
         selectedColor = course.getColor();
 
@@ -294,10 +293,8 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             Toast.makeText(requireContext(), "请先创建学期", Toast.LENGTH_SHORT).show();
             return;
         }
-        binding.npStartPeriod.clearFocus();
-        binding.npDuration.clearFocus();
-        if (!com.example.timetable.util.ScheduleRules.validSpan(binding.npStartPeriod.getValue(),
-                binding.npDuration.getValue(), binding.npStartPeriod.getMaxValue())) {
+        if (!com.example.timetable.util.ScheduleRules.validSpan(startPeriod,
+                duration, PreferenceUtils.getTotalPeriodCount(requireContext()))) {
             Toast.makeText(requireContext(), "连课超出当天最后一节", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -318,8 +315,8 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         course.setTeacher(binding.etTeacher.getText().toString().trim());
         course.setClassroom(classroom);
         course.setDayOfWeek(binding.spinnerDay.getSelectedItemPosition() + 1);
-        course.setStartPeriod(binding.npStartPeriod.getValue());
-        course.setDuration(binding.npDuration.getValue());
+        course.setStartPeriod(startPeriod);
+        course.setDuration(duration);
         course.setWeekPattern(finalWeeks);
         course.setColor(selectedColor);
         course.setSemesterId(semester.getId());

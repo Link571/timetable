@@ -12,6 +12,10 @@
             android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="14dp" android:paddingBottom="14dp" android:gravity="center_vertical">
             <TextView style="@style/CourseHeading" android:textSize="25sp" android:text="@string/title_courses" />
             <TextView android:id="@+id/course_count" style="@style/CourseBadge" android:layout_marginStart="12dp" />
+            <Space android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1" />
+            <ImageButton android:id="@+id/scan_import" android:layout_width="48dp" android:layout_height="48dp"
+                android:src="@drawable/ic_scan_table" android:contentDescription="@string/scan_title"
+                android:background="?attr/selectableItemBackgroundBorderless" />
         </LinearLayout>
         <EditText android:id="@+id/search" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:minHeight="52dp" android:layout_marginStart="16dp" android:layout_marginEnd="16dp"

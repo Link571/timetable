@@ -46,4 +46,8 @@
         <item name="android:textStyle">bold</item>
         <item name="android:textSize">13sp</item>
     </style>
+    <string name="end_period">结束节次</string>
+    <string name="period_tile">第%d节</string>
+    <string name="period_span_summary">%1$s · 共%2$d节</string>
+    <string name="period_clock_summary">%1$s　%2$s–%3$s</string>
 </resources>

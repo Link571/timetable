@@ -36,4 +36,11 @@
         <item name="android:fontFamily">sans-serif-medium</item>
         <item name="fontFamily">sans-serif-medium</item>
     </style>
+    <string name="widget_add_today">添加今日课程到桌面</string>
+    <string name="widget_add_tomorrow">添加明日课程到桌面</string>
+    <string name="widget_add_week">添加本周课表到桌面</string>
+    <string name="widget_help">没有弹出确认框？查看手动添加步骤</string>
+    <string name="widget_manual_title">手动添加小组件</string>
+    <string name="widget_home">前往桌面</string>
+    <string name="widget_pending">已请求添加「%1$s」，请在桌面确认</string>
 </resources>
