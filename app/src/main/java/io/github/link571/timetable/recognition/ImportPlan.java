@@ -24,10 +24,7 @@ final class ImportPlan {
     }
 
     static boolean overlap(Course a, Course b) {
-        return a.getDayOfWeek()==b.getDayOfWeek()
-                && a.getStartPeriod()<b.getStartPeriod()+b.getDuration()
-                && b.getStartPeriod()<a.getStartPeriod()+a.getDuration()
-                && !Collections.disjoint(a.getWeekPattern(), b.getWeekPattern());
+        return io.github.link571.timetable.util.ScheduleRules.overlaps(a, b);
     }
 
     static ImportPlan prepare(List<Draft> rows, int weeks, int periods, List<Course> existing) {

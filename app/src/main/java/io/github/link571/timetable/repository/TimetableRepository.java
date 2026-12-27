@@ -253,12 +253,16 @@ public class TimetableRepository {
         handleAlarm(0L);
     }
 
+    private final androidx.lifecycle.MutableLiveData<Long> nextTrigger = new androidx.lifecycle.MutableLiveData<>();
+
+    public LiveData<Long> nextReminder() { return nextTrigger; }
+
     public void handleAlarm(long firedAt) {
         Semester semester = semesterDao.getActiveSemesterSync();
         PreferenceUtils.selectSchedule(appContext, semester == null ? 0 : semester.getId(), null, null);
         List<Course> courses = semester == null ? java.util.Collections.emptyList()
                 : courseDao.getCoursesBySemesterSync(semester.getId());
-        NotificationHelper.scheduleNext(appContext, semester, courses, firedAt);
+        nextTrigger.postValue(NotificationHelper.scheduleNext(appContext, semester, courses, firedAt));
     }
 
     private void updateWidgets() {

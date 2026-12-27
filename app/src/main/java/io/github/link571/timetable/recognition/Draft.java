@@ -81,7 +81,7 @@ final class Draft {
         if (duration > 4) return "连课超过 4 节，请拆分";
         if (!ScheduleRules.validSpan(start, duration, periods)) return "节次应在 1–" + periods + " 节内";
         if (weeks.isEmpty()) return "需要指定周次";
-        if (parseWeeks(weeks, total).isEmpty()) return "请检查周次（1–" + total + " 周）";
+        if (!ScheduleRules.validWeeks(parseWeeks(weeks, total), total)) return "请检查周次（1–" + total + " 周）";
         return "";
     }
 

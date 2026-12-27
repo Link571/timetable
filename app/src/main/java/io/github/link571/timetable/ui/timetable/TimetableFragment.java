@@ -2,6 +2,7 @@ package io.github.link571.timetable.ui.timetable;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.SharedPreferences;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
@@ -29,6 +30,27 @@ public class TimetableFragment extends Fragment {
 
     private FragmentTimetableBinding binding;
     private TimetableViewModel viewModel;
+    private View barHost;
+    private final View.OnLayoutChangeListener barLayout = (v, l, t, r, b, ol, ot, or, ob) ->
+            updateBarClearance(b - t);
+
+    private void updateBarClearance(int barHeight) {
+        Configuration config = getResources().getConfiguration();
+        boolean landscapeTablet = config.orientation == Configuration.ORIENTATION_LANDSCAPE
+                && (config.smallestScreenWidthDp >= 600 || config.screenWidthDp >= 840);
+        // The host includes the system inset and both margins of the floating bar.
+        // Keep the tablet viewport above it, while phones still scroll under the glass.
+        View scroll = binding.periodScroll;
+        int margin = landscapeTablet ? barHeight : 0;
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) scroll.getLayoutParams();
+        if (params.bottomMargin != margin) {
+            params.bottomMargin = margin;
+            scroll.setLayoutParams(params);
+        }
+        int gap = Math.round(10 * getResources().getDisplayMetrics().density);
+        scroll.setPadding(0, 0, 0, barHeight - margin + gap);
+    }
+
     // 滑动切换周次的动画状态
     private boolean isWeekAnimating = false;
     private int pendingWeekDir = 0; // 1=下一周, -1=上一周
@@ -71,9 +93,6 @@ public class TimetableFragment extends Fragment {
         ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
             int statusBarHeight = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top;
             v.setPadding(0, statusBarHeight, 0, 0);
-            float density = getResources().getDisplayMetrics().density;
-            int clearance = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom + Math.round(84 * density);
-            binding.periodScroll.setPadding(0, 0, 0, clearance);
             return insets;
         });
         return binding.getRoot();
@@ -82,6 +101,9 @@ public class TimetableFragment extends Fragment {
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        barHost = requireActivity().findViewById(R.id.bar_host);
+        barHost.addOnLayoutChangeListener(barLayout);
+        updateBarClearance(barHost.getHeight());
         viewModel = new ViewModelProvider(this).get(TimetableViewModel.class);
 
         binding.prev.setOnClickListener(v -> viewModel.prevWeek());
@@ -385,6 +407,8 @@ public class TimetableFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        barHost.removeOnLayoutChangeListener(barLayout);
+        barHost = null;
         resetWeekTransitionState();
         // 注销 SharedPreferences 监听器，防止内存泄漏
         if (getContext() != null) {

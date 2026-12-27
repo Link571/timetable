@@ -7,21 +7,27 @@ val packageProjectLicense by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/projectLicense"))
 }
 
+val exampleArchive by tasks.registering(Sync::class) {
+    from(rootProject.file("docs/example-semester.json"))
+    into(layout.buildDirectory.dir("generated/archiveFixture"))
+}
+
 tasks.named("preBuild") {
-    dependsOn(packageProjectLicense)
+    dependsOn(packageProjectLicense, exampleArchive)
 }
 
 android {
     namespace = "io.github.link571.timetable"
     compileSdk = 35
+    sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("generated/archiveFixture"))
 
     defaultConfig {
         manifestPlaceholders["appTitle"] = "@string/app_name"
         applicationId = "io.github.link571.timetable"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10
-        versionName = "v2.3.2"
+        versionCode = 11
+        versionName = "v2.3.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {

@@ -26,6 +26,7 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
     private final Context context;
     private final Period period;
     private String[] times;
+    private final int[] dayKeys = new int[8];
     private final List<Course> courses = new ArrayList<>();
 
     public WidgetRemoteViewsFactory(Context context, Intent intent) {
@@ -51,12 +52,14 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
         cal.set(Calendar.MILLISECOND, 0);
         int week = DateUtils.weekAt(semester.getStartDate(), cal.getTimeInMillis());
         if (week < 1 || week > semester.getTotalWeeks()) return;
+        for (int d = 1; d <= 7; d++) {
+            dayKeys[d] = SpecialDays.key(DateUtils.getDateForDay(semester.getStartDate(), week, d));
+        }
         times = PreferenceUtils.getPeriodTimes(context);
         List<Course> all = repository.getCoursesBySemesterSync(semester.getId());
         for (Course c : SpecialDays.load(context, semester).week(all, week)) {
             if (period != Period.WEEK && c.getDayOfWeek() != day) continue;
-            if (ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), times.length)
-                    && WeekPatternUtils.isActiveInWeek(c.getWeekPattern(), week)) courses.add(c);
+            if (ScheduleRules.occurs(c, week, times.length)) courses.add(c);
         }
         courses.sort(java.util.Comparator.comparingInt(Course::getDayOfWeek)
                 .thenComparingInt(Course::getStartPeriod));
@@ -90,7 +93,9 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
 
     @Override
     public long getItemId(int position) {
-        return position >= 0 && position < courses.size() ? courses.get(position).getId() : -1;
+        if (position < 0 || position >= courses.size()) return -1;
+        Course c = courses.get(position);
+        return ScheduleRules.occurrenceId(dayKeys[c.getDayOfWeek()], c.getId());
     }
 
     @Override

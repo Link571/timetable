@@ -53,7 +53,7 @@ public class MainActivity extends AppCompatActivity {
         NotificationHelper.createNotificationChannel(this);
         io.github.link571.timetable.repository.TimetableRepository.getInstance(this).refreshSchedule();
 
-        getOnBackPressedDispatcher().addCallback(this, returnHome);
+        getOnBackPressedDispatcher().addCallback(this, tabBack);
         binding.navView.setOnItemSelectedListener(item -> showTab(item.getItemId()));
         binding.navView.setSelectedItemId(savedInstanceState == null ? R.id.navigation_home
                 : savedInstanceState.getInt("selectedTab", R.id.navigation_home));
@@ -65,8 +65,11 @@ public class MainActivity extends AppCompatActivity {
         applyAppearance();
     }
 
-    private final OnBackPressedCallback returnHome = new OnBackPressedCallback(false) {
+    private final OnBackPressedCallback tabBack = new OnBackPressedCallback(false) {
         @Override public void handleOnBackPressed() {
+            // Route Back once, independent of lifecycle callback order after recreation.
+            Fragment active = getSupportFragmentManager().getPrimaryNavigationFragment();
+            if (active instanceof SettingsFragment && ((SettingsFragment) active).closeDetail()) return;
             binding.navView.setSelectedItemId(R.id.navigation_home);
         }
     };
@@ -78,7 +81,7 @@ public class MainActivity extends AppCompatActivity {
         Fragment current = manager.getPrimaryNavigationFragment();
         String tag = "tab:" + id;
         Fragment next = manager.findFragmentByTag(tag);
-        returnHome.setEnabled(id != R.id.navigation_home);
+        tabBack.setEnabled(id != R.id.navigation_home);
         if (next != null && next == current) return true;
         FragmentTransaction tx = manager.beginTransaction().setReorderingAllowed(true);
         if (current != null) {

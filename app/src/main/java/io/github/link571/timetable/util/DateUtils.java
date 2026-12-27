@@ -13,6 +13,32 @@ import java.util.Locale;
  */
 public class DateUtils {
 
+    public static String civilDate(long timestamp) {
+        return new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(timestamp));
+    }
+
+    public static long parseMonday(String text) {
+        SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        format.setLenient(false);
+        java.text.ParsePosition position = new java.text.ParsePosition(0);
+        Date date = format.parse(text, position);
+        if (date == null || !format.format(date).equals(text)
+                || getNearestMonday(date.getTime()) != date.getTime()) {
+            throw new IllegalArgumentException("开学日期应为 yyyy-MM-dd 格式的周一");
+        }
+        return date.getTime();
+    }
+
+    // A format-1 timestamp was written at Monday midnight in an unknown zone.
+    // Find the closest civil Monday, including when the local date is still Sunday.
+    public static long inferMonday(long timestamp) {
+        Calendar local = Calendar.getInstance();
+        local.setTimeInMillis(timestamp);
+        int offset = (local.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+        local.add(Calendar.DATE, offset > 3 ? 7 - offset : -offset);
+        return getNearestMonday(local.getTimeInMillis());
+    }
+
     /** 一天的毫秒数 */
     private static final long MILLIS_PER_DAY = 86400000L;
 
@@ -67,7 +93,19 @@ public class DateUtils {
     }
 
     public static int weekAt(long start, long date) {
-        long days = Math.round((date - start) / (double) MILLIS_PER_DAY);
+        Calendar day = Calendar.getInstance();
+        day.setTimeInMillis(date);
+        day.set(Calendar.HOUR_OF_DAY, 0);
+        day.set(Calendar.MINUTE, 0);
+        day.set(Calendar.SECOND, 0);
+        day.set(Calendar.MILLISECOND, 0);
+        long midnight = day.getTimeInMillis();
+        day.setTimeInMillis(start);
+        day.set(Calendar.HOUR_OF_DAY, 0);
+        day.set(Calendar.MINUTE, 0);
+        day.set(Calendar.SECOND, 0);
+        day.set(Calendar.MILLISECOND, 0);
+        long days = Math.round((midnight - day.getTimeInMillis()) / (double) MILLIS_PER_DAY);
         return (int) Math.floorDiv(days, 7L) + 1;
     }
 

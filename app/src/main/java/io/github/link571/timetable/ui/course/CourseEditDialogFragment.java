@@ -365,7 +365,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         }
         List<Integer> finalWeeks = selectedWeeks(semester);
         if (occurrence > 0) finalWeeks = Collections.singletonList(occurrence);
-        if (finalWeeks.isEmpty()) {
+        if (!io.github.link571.timetable.util.ScheduleRules.validWeeks(finalWeeks, semester.getTotalWeeks())) {
             Toast.makeText(requireContext(), "请选择至少一周", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -392,6 +392,12 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             extra.setStartPeriod(slot.getStartPeriod());
             extra.setDuration(slot.getDuration());
             extra.setWeekPattern(slot.getWeekPattern());
+            if (!io.github.link571.timetable.util.ScheduleRules.validSpan(extra.getStartPeriod(),
+                    extra.getDuration(), PreferenceUtils.getTotalPeriodCount(requireContext()))
+                    || !io.github.link571.timetable.util.ScheduleRules.validWeeks(extra.getWeekPattern(), semester.getTotalWeeks())) {
+                Toast.makeText(requireContext(), "请检查其他上课时间的节次和周次", Toast.LENGTH_LONG).show();
+                return;
+            }
             if (!findConflicts(extra, batch).isEmpty()) {
                 Toast.makeText(requireContext(),"本次添加的上课时间重叠，请调整节次或周次",Toast.LENGTH_LONG).show();
                 return;
@@ -427,18 +433,8 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
 
     private List<Course> findConflicts(Course newCourse, List<Course> allCourses) {
         List<Course> result = new ArrayList<>();
-        int newDay = newCourse.getDayOfWeek();
-        int newStart = newCourse.getStartPeriod();
-        int newEnd = newStart + newCourse.getDuration();
-        List<Integer> newWeeks = newCourse.getWeekPattern();
-
         for (Course existing : allCourses) {
-            if (existing.getDayOfWeek() != newDay) continue;
-            int exStart = existing.getStartPeriod();
-            int exEnd = exStart + existing.getDuration();
-            if (newStart >= exEnd || newEnd <= exStart) continue;
-            if (Collections.disjoint(newWeeks, existing.getWeekPattern())) continue;
-            result.add(existing);
+            if (io.github.link571.timetable.util.ScheduleRules.overlaps(newCourse, existing)) result.add(existing);
         }
         return result;
     }

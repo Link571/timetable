@@ -51,6 +51,8 @@ public class SettingsViewModel extends AndroidViewModel {
         repository.deleteSemester(semesterId);
     }
 
+    LiveData<Long> nextReminder() { return repository.nextReminder(); }
+
     public void rescheduleReminders() {
         repository.rescheduleReminders();
     }

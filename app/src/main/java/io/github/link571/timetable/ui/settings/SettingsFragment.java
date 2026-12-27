@@ -57,18 +57,18 @@ public class SettingsFragment extends Fragment {
     private Runnable widgetFallback;
     private int selectedMenu;
     private int menuScroll;
-    private final androidx.activity.OnBackPressedCallback detailBack =
-            new androidx.activity.OnBackPressedCallback(false) {
-                @Override public void handleOnBackPressed() {
-                    showPage(0);
-                }
-            };
+
+    /** In a two-pane layout the settings root shows the default semester pane. */
+    public boolean closeDetail() {
+        if (binding == null || selectedMenu == 0) return false;
+        showPage(0);
+        return true;
+    }
 
     private void setupMenu(Bundle state) {
         selectedMenu = state == null ? 0 : state.getInt("settings_page");
         menuScroll = state == null ? 0 : state.getInt("settings_scroll");
-        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), detailBack);
-        binding.settingsBack.setOnClickListener(v -> showPage(0));
+        binding.settingsBack.setOnClickListener(v -> closeDetail());
         for (View entry : new View[]{binding.menuSemester, binding.menuWeek, binding.menuReminder,
                 binding.menuDisplay, binding.menuTheme, binding.menuFont, binding.menuWidgets,
                 binding.menuTransfer, binding.menuAbout}) {
@@ -91,7 +91,6 @@ public class SettingsFragment extends Fragment {
         selectedMenu = menuId;
         if (split && menuId == 0) menuId = R.id.menu_semester;
         boolean detail = menuId != 0;
-        detailBack.setEnabled(detail && !split);
         binding.menuScroll.setVisibility(split || !detail ? View.VISIBLE : View.GONE);
         binding.detailScroll.setVisibility(detail ? View.VISIBLE : View.GONE);
         binding.settingsBack.setVisibility(split ? View.GONE : View.VISIBLE);
@@ -101,6 +100,7 @@ public class SettingsFragment extends Fragment {
         binding.panelSemester.setVisibility(menuId == R.id.menu_semester ? View.VISIBLE : View.GONE);
         binding.panelWeek.setVisibility(menuId == R.id.menu_week ? View.VISIBLE : View.GONE);
         binding.panelReminder.setVisibility(menuId == R.id.menu_reminder ? View.VISIBLE : View.GONE);
+        updateReminderStatus();
         binding.panelDisplay.setVisibility(menuId == R.id.menu_display ? View.VISIBLE : View.GONE);
         binding.panelTheme.setVisibility(menuId == R.id.menu_theme ? View.VISIBLE : View.GONE);
         binding.panelFonts.getRoot().setVisibility(menuId == R.id.menu_font ? View.VISIBLE : View.GONE);
@@ -122,7 +122,7 @@ public class SettingsFragment extends Fragment {
 
     @Override public void onHiddenChanged(boolean hidden) {
         super.onHiddenChanged(hidden);
-        if (hidden && binding != null && selectedMenu != 0) showPage(0);
+        if (hidden) closeDetail();
     }
 
     @Override public void onSaveInstanceState(@NonNull Bundle state) {
@@ -146,14 +146,17 @@ public class SettingsFragment extends Fragment {
                     uri -> { if (uri != null) transfer(2, uri); });
 
     private void transfer(int mode, Uri uri) {
+        if (mode == 2) {
+            ArchiveDialog.open(uri).show(getChildFragmentManager(), "archive_preview");
+            return;
+        }
         android.content.Context context = requireContext().getApplicationContext();
         io.github.link571.timetable.data.AppExecutors.getInstance().diskIO().execute(() -> {
             io.github.link571.timetable.repository.SemesterArchive archive = new io.github.link571.timetable.repository.SemesterArchive(context);
             String message;
             try {
                 if (mode == 0) archive.copy();
-                else if (mode == 1) archive.exportTo(uri);
-                else archive.importFrom(uri);
+                else archive.exportTo(uri);
                 message = mode == 1 ? "课表已导出" : "已创建并切换至新学期，请核对开学日期";
             } catch (Exception error) {
                 message = error instanceof IllegalStateException ? "请先创建学期" : "操作失败，请检查文件格式或读写权限";
@@ -363,10 +366,65 @@ public class SettingsFragment extends Fragment {
         if (PreferenceUtils.isReminderEnabled(requireContext())) viewModel.rescheduleReminders();
     }
 
+    @Override public void onResume() {
+        super.onResume();
+        updateReminderStatus();
+    }
+
+    private void updateReminderStatus() {
+        if (binding == null || selectedMenu != R.id.menu_reminder) return;
+        android.content.Context context = requireContext();
+        boolean enabled = PreferenceUtils.isReminderEnabled(context);
+        boolean allowed = NotificationHelper.canPostNotifications(context);
+        boolean channel = NotificationHelper.channelEnabled(context);
+        boolean exact = NotificationHelper.canScheduleExactAlarms(context);
+        Long trigger = viewModel.nextReminder().getValue();
+        String next;
+        if (!enabled) next = "未开启提醒";
+        else if (!allowed || !channel) next = "通知被阻止，请检查系统设置";
+        else if (trigger == null) next = "计算中…";
+        else if (trigger <= System.currentTimeMillis()) next = "暂无待提醒课程";
+        else next = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
+                .format(new java.util.Date(trigger));
+        binding.reminderStatus.setText(getString(R.string.reminder_diagnostics,
+                allowed ? "已允许" : "已关闭",
+                Build.VERSION.SDK_INT < 26 ? "跟随系统通知" : channel ? "已开启" : "已关闭",
+                exact ? "可用" : "未授权，提醒可能延迟", next, java.util.TimeZone.getDefault().getID()));
+        binding.alarmSettings.setVisibility(exact ? View.GONE : View.VISIBLE);
+    }
+
+    private void openNotificationSettings() {
+        String pkg = requireContext().getPackageName();
+        Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
+        Intent intent = details;
+        if (Build.VERSION.SDK_INT >= 26) {
+            if (NotificationHelper.canPostNotifications(requireContext())) {
+                intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHelper.CHANNEL_ID);
+            } else intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
+        }
+        try {
+            startActivity(intent);
+        } catch (android.content.ActivityNotFoundException e) {
+            startActivity(details);
+        }
+    }
+
     private void setupReminderSettings() {
+        viewModel.nextReminder().observe(getViewLifecycleOwner(), ignored -> updateReminderStatus());
+        binding.notificationSettings.setOnClickListener(v -> openNotificationSettings());
+        binding.alarmSettings.setOnClickListener(v -> requestExactAlarmPermissionIfNeeded());
+        binding.testNotification.setOnClickListener(v -> {
+            boolean sent = NotificationHelper.test(requireContext());
+            Toast.makeText(requireContext(), sent ? "已发送测试通知" : "请先在系统通知设置中开启通知和上课提醒渠道",
+                    Toast.LENGTH_LONG).show();
+            updateReminderStatus();
+        });
         binding.switchReminder.setChecked(PreferenceUtils.isReminderEnabled(requireContext()));
         binding.switchReminder.setOnCheckedChangeListener((buttonView, isChecked) -> {
             PreferenceUtils.setReminderEnabled(requireContext(), isChecked);
+            updateReminderStatus();
             if (isChecked) {
                 if (Build.VERSION.SDK_INT >= 33 && !NotificationHelper.canPostNotifications(requireContext())) {
                     notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);
@@ -416,7 +474,11 @@ public class SettingsFragment extends Fragment {
         Toast.makeText(requireContext(), R.string.exact_alarm_permission_hint, Toast.LENGTH_LONG).show();
         Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
         intent.setData(Uri.parse("package:" + requireContext().getPackageName()));
-        startActivity(intent);
+        try {
+            startActivity(intent);
+        } catch (android.content.ActivityNotFoundException unavailable) {
+            Toast.makeText(requireContext(), "请在系统设置中允许闹钟和提醒", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void bindOptions(RadioGroup group, String key) {

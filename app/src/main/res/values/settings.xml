@@ -57,4 +57,15 @@
     </style>
     <string name="menu_special">特殊日期安排</string>
     <string name="menu_appearance">课表背景与外观</string>
+    <string name="send_test_reminder">发送测试通知</string>
+    <string name="open_notification_settings">系统通知设置</string>
+    <string name="enable_exact_alarm">允许精确闹钟</string>
+    <string name="reminder_diagnostics">系统通知  %1$s\n上课提醒渠道  %2$s\n精确闹钟  %3$s\n下次预计提醒  %4$s\n按设备当地时间（%5$s）</string>
+    <string name="archive_summary">%1$s · %2$d 周 · %3$d 条安排%4$s\n上课和提醒均按设备当地时间。</string>
+    <string name="archive_legacy_hint">旧文件未记录时区，请核对推算的开学日。</string>
+    <string name="archive_date">开学周一  %1$s  ·  修改</string>
+    <string name="archive_periods">设置新学期作息  ·  每天 %1$d 节</string>
+    <string name="archive_expand">扩大学期至 %1$d 周</string>
+    <string name="archive_issues">需核对 %1$d 条安排。越界部分暂不生效。可调整作息、点选课程修改周次，或取消导入。</string>
+    <string name="archive_ready">确认后将新建并切换学期。</string>
 </resources>

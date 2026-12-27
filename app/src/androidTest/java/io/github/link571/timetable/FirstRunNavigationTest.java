@@ -553,6 +553,11 @@ public class FirstRunNavigationTest {
                 onView(withText("Math\nA203")).check(matches(isDisplayed()));
                 onView(withId(tab)).perform(click());
             }
+            // After saving a course, Back from a secondary page must stay in Settings.
+            onView(withId(R.id.menu_reminder)).perform(click());
+            androidx.test.espresso.Espresso.pressBack();
+            onView(withId(R.id.navigation_notifications)).check(matches(isSelected()));
+            onView(withId(R.id.settings_menu)).check(matches(isDisplayed()));
             onView(withId(R.id.navigation_home)).perform(click());
             onView(withId(R.id.grid)).check(matches(isDisplayed()));
         } finally {

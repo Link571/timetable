@@ -227,6 +227,21 @@
                         android:text="+"
                         app:cornerRadius="20dp" />
                 </LinearLayout>
+                <TextView android:id="@+id/reminder_status"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:paddingVertical="12dp" android:lineSpacingExtra="5dp"
+                    android:textAppearance="@style/TextAppearance.MaterialComponents.Body1" />
+                <Button android:id="@+id/test_notification"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/send_test_reminder" />
+                <Button android:id="@+id/notification_settings"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/open_notification_settings" />
+                <Button android:id="@+id/alarm_settings"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/enable_exact_alarm" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

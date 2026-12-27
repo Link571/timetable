@@ -31,7 +31,10 @@ public class Semester {
     public void setName(@NonNull String name) { this.name = name; }
 
     public long getStartDate() { return startDate; }
-    public void setStartDate(long startDate) { this.startDate = startDate; }
+    public void setStartDate(long startDate) {
+        // Room may be reading a Monday written at midnight in a different device zone.
+        this.startDate = io.github.link571.timetable.util.DateUtils.inferMonday(startDate);
+    }
 
     public int getTotalWeeks() { return totalWeeks; }
     public void setTotalWeeks(int totalWeeks) { this.totalWeeks = totalWeeks; }

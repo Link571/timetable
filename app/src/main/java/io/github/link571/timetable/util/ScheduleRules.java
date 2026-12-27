@@ -1,5 +1,9 @@
 package io.github.link571.timetable.util;
 
+import io.github.link571.timetable.data.model.Course;
+import java.util.Collections;
+import java.util.List;
+
 public final class ScheduleRules {
     public static final int LESSON_MINUTES = 45;
     public static final int BREAK_MINUTES = 10;
@@ -74,6 +78,28 @@ public final class ScheduleRules {
             previousEnd = end;
         }
         return 0;
+    }
+
+    public static boolean validWeeks(List<Integer> pattern, int weeks) {
+        if (pattern == null || pattern.isEmpty()) return false;
+        for (int week : pattern) if (week < 1 || week > weeks) return false;
+        return true;
+    }
+
+    public static boolean overlaps(Course a, Course b) {
+        return a.getDayOfWeek() == b.getDayOfWeek()
+                && a.getStartPeriod() < b.getStartPeriod() + b.getDuration()
+                && b.getStartPeriod() < a.getStartPeriod() + a.getDuration()
+                && !Collections.disjoint(a.getWeekPattern(), b.getWeekPattern());
+    }
+
+    public static boolean occurs(Course c, int week, int periods) {
+        return validSpan(c.getStartPeriod(), c.getDuration(), periods)
+                && WeekPatternUtils.isActiveInWeek(c.getWeekPattern(), week);
+    }
+
+    public static long occurrenceId(int civilDay, int courseId) {
+        return ((long) civilDay << 32) | (courseId & 0xffffffffL);
     }
 
     public static boolean validSpan(int start, int duration, int count) {

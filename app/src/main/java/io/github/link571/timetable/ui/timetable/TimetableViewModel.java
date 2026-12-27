@@ -1,6 +1,7 @@
 package io.github.link571.timetable.ui.timetable;
 
 import io.github.link571.timetable.util.SpecialDays;
+import io.github.link571.timetable.util.ScheduleRules;
 
 import android.app.Application;
 
@@ -189,8 +190,11 @@ public class TimetableViewModel extends AndroidViewModel {
         for (Course course : visibleCourses) {
             int day = course.getDayOfWeek();
             int start = course.getStartPeriod();
-            if (day < 1 || day > 7 || !io.github.link571.timetable.util.ScheduleRules.validSpan(
-                    start, course.getDuration(), totalPeriods)) continue;
+            if (day < 1 || day > 7) continue;
+            if (!ScheduleRules.occurs(course, week, totalPeriods)) {
+                if (!showOffWeek || !ScheduleRules.validSpan(start, course.getDuration(), totalPeriods)
+                        || course.getWeekPattern().isEmpty() || java.util.Collections.min(course.getWeekPattern()) > getTotalWeeks()) continue;
+            }
             for (int offset = 0; offset < course.getDuration(); offset++) {
                 GridItem row = items.get(periodToIndex.get(start + offset));
                 WeekPatternUtils.addToSlot(row.at(day), course, week, showOffWeek);
@@ -204,8 +208,8 @@ public class TimetableViewModel extends AndroidViewModel {
         int end = c.getStartPeriod() + c.getDuration() - 1;
         if (c.getStartPeriod() < 1 || end > times.length) return false;
         String[] range = times[end - 1].split("-");
-        return range.length == 2 && now >= io.github.link571.timetable.util.ScheduleRules.minutes(times[c.getStartPeriod()-1].split("-")[0])
-                && now < io.github.link571.timetable.util.ScheduleRules.minutes(range[1]);
+        return range.length == 2 && now >= ScheduleRules.minutes(times[c.getStartPeriod()-1].split("-")[0])
+                && now < ScheduleRules.minutes(range[1]);
     }
 
     int today() {
@@ -221,12 +225,11 @@ public class TimetableViewModel extends AndroidViewModel {
         String[] times = PreferenceUtils.getPeriodTimes(getApplication());
         int count = 0;
         for (Course c : visibleCourses) {
-            if (!c.getWeekPattern().contains(currentWeek.getValue())
-                    || !io.github.link571.timetable.util.ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), times.length)) continue;
+            if (!ScheduleRules.occurs(c, currentWeek.getValue(), times.length)) continue;
             count++;
             if (c.getDayOfWeek() != day) continue;
             String start = times[c.getStartPeriod()-1].split("-")[0];
-            int delta = io.github.link571.timetable.util.ScheduleRules.minutes(start) - minute;
+            int delta = ScheduleRules.minutes(start) - minute;
             boolean live = inProgress(c, times, minute);
             if (live || delta > 0) return (live ? "正在上课" : "下一节 · " + delta + " 分钟后")
                     + "\n" + c.getName() + "  ·  " + start + "  ·  " + c.getClassroom();

@@ -26,7 +26,6 @@ public class NotificationHelper {
     public static final String CHANNEL_ID = "course_reminder";
     private static final String TAG = "NotificationHelper";
     private static final String CHANNEL_NAME = "上课提醒";
-    /** 一天的毫秒数，用于精确偏移计算，避免 Calendar.WEEK_OF_YEAR 跨年边界问题 */
 
     public static void createNotificationChannel(Context context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -39,78 +38,79 @@ public class NotificationHelper {
     }
 
     // One pending alarm for the earliest occurrence, regardless of semester size.
-    public static void scheduleNext(Context context, Semester semester, List<Course> courses,
+    public static long scheduleNext(Context context, Semester semester, List<Course> courses,
                                     long firedAt) {
         AlarmManager manager = context.getSystemService(AlarmManager.class);
-        if (manager == null) return;
+        if (manager == null) return 0;
         Intent intent = new Intent(context, CourseReminderReceiver.class).setAction("timetable.NEXT");
         PendingIntent old = PendingIntent.getBroadcast(context, 0, intent,
                 PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
         if (old != null) manager.cancel(old);
-        if (semester == null || !PreferenceUtils.isReminderEnabled(context)) return;
-
-        long now = System.currentTimeMillis();
-        long next = Long.MAX_VALUE;
-        long advance = PreferenceUtils.getReminderMinutes(context) * 60000L;
-        String[] times = PreferenceUtils.getPeriodTimes(context);
-        SpecialDays days = SpecialDays.load(context, semester);
-        for (int week = 1; week <= semester.getTotalWeeks(); week++) {
-            for (Course course : days.week(courses, week)) {
-                if (!course.getWeekPattern().contains(week)) continue;
-                int period = course.getStartPeriod();
-                if (!ScheduleRules.validSpan(period, course.getDuration(), times.length)) continue;
-                int minutes = ScheduleRules.minutes(times[period - 1].split("-")[0]);
-                if (minutes < 0) continue;
-                java.util.Calendar start = DateUtils.getDateForDay(semester.getStartDate(), week, course.getDayOfWeek());
-                start.set(java.util.Calendar.HOUR_OF_DAY, minutes / 60);
-                start.set(java.util.Calendar.MINUTE, minutes % 60);
-                long trigger = start.getTimeInMillis() - advance;
-                if (trigger == firedAt && now < start.getTimeInMillis()) {
-                    showReminderNotification(context, course.getName(), course.getClassroom(), period);
-                } else if (trigger > now) {
-                    next = Math.min(next, trigger);
-                }
-            }
-        }
-        if (next == Long.MAX_VALUE) return;
+        if (semester == null || !PreferenceUtils.isReminderEnabled(context)) return 0;
+        long next = ReminderPlan.next(semester, courses, SpecialDays.load(context, semester),
+                PreferenceUtils.getPeriodTimes(context), PreferenceUtils.getReminderMinutes(context),
+                System.currentTimeMillis(), firedAt, (course, key) ->
+                        showReminderNotification(context, course, key));
+        if (next == 0) return 0;
         intent.putExtra("trigger", next);
         PendingIntent alarm = PendingIntent.getBroadcast(context, 0, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
             if (canScheduleExactAlarms(manager)) {
                 manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm);
-                return;
+                return next;
             }
         } catch (SecurityException denied) {
             Log.w(TAG, "Exact alarms unavailable", denied);
         }
         manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm);
+        return next;
     }
 
-    public static void showReminderNotification(Context context, String courseName,
-                                                 String classroom, int periodNumber) {
-        if (!canPostNotifications(context)) return;
+    private static void showReminderNotification(Context context, Course course, long key) {
+        int period = course.getStartPeriod();
+        post(context, "lesson:" + key, "上课提醒：" + course.getName(),
+                "地点：" + course.getClassroom() + " | 第" + period + "节 "
+                        + WeekPatternUtils.getPeriodTime(context, period));
+    }
 
+    public static boolean channelEnabled(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true;
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        if (manager == null) return;
+        NotificationChannel channel = manager == null ? null : manager.getNotificationChannel(CHANNEL_ID);
+        return channel != null && channel.getImportance() != NotificationManager.IMPORTANCE_NONE;
+    }
 
-        String timeInfo = WeekPatternUtils.getPeriodTime(context, periodNumber);
+    public static boolean test(Context context) {
+        return post(context, "test", "课程表 · 测试通知", "通知发送正常。测试不会改变下一次上课提醒。");
+    }
+
+    private static boolean post(Context context, String tag, String title, String text) {
+        if (!canPostNotifications(context) || !channelEnabled(context)) return false;
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        if (manager == null) return false;
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
             .setContentIntent(PendingIntent.getActivity(context, 1,
                     new Intent(context, io.github.link571.timetable.MainActivity.class), PendingIntent.FLAG_IMMUTABLE))
             .setSmallIcon(R.drawable.ic_timetable)
-            .setContentTitle("上课提醒：" + courseName)
-            .setContentText("地点：" + classroom + " | 第" + periodNumber + "节 " + timeInfo)
+            .setContentTitle(title)
+            .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true);
 
-        manager.notify(courseName.hashCode(), builder.build());
+        try {
+            manager.notify(tag, 1, builder.build());
+            return true;
+        } catch (SecurityException denied) {
+            return false;
+        }
     }
 
     public static boolean canPostNotifications(Context context) {
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+        return androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+            && (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
             || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
-            == PackageManager.PERMISSION_GRANTED;
+            == PackageManager.PERMISSION_GRANTED);
     }
 
     public static boolean canScheduleExactAlarms(Context context) {
