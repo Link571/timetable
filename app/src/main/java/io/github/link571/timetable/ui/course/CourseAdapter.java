@@ -137,6 +137,9 @@ public class CourseAdapter extends ListAdapter<CourseGroup, CourseAdapter.Course
                 }
             }
             String weeks = WeekPatternUtils.formatForDisplay(course.getWeekPattern(), totalWeeks);
+            if (end > times.length) weeks += " · 超出作息";
+            if (!io.github.link571.timetable.util.ScheduleRules.validWeeks(course.getWeekPattern(), totalWeeks))
+                weeks += " · 周次越界";
             row.detail.setText(course.getClassroom().isEmpty() ? weeks :
                     context.getString(R.string.group_slot_detail,course.getClassroom(),weeks));
         }

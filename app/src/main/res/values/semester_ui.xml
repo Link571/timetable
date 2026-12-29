@@ -24,7 +24,7 @@
     <string name="transfer_import">导入课表</string>
     <string name="transfer_import_info">选择 JSON 文件，新建并切换学期</string>
     <string name="transfer_empty">暂无学期，可从文件导入课表</string>
-    <string name="transfer_note">复制和导入会保留原学期。文件仅包含学期与课程信息，不含作息时间和提醒设置。</string>
+    <string name="transfer_note">复制和导入会保留原学期。单学期 JSON 包含课程、作息和特殊日期。全部学期备份可选带上提醒提前量及显示偏好。请妥善保管明文文件。</string>
     <string name="semester_info">%1$s 起 · 共 %2$d 周</string>
     <style name="SemesterAction" parent="SettingsRow">
         <item name="android:padding">16dp</item>
@@ -48,4 +48,8 @@
         <item name="android:lineSpacingExtra">2dp</item>
         <item name="android:textColor">@color/text_secondary</item>
     </style>
+    <string name="weekend_option">包含 %1$d 条周末安排，切换到智能模式</string>
+    <string name="weekend_hidden">周末另有 %1$d 次课</string>
+
+    <string name="backup_all">全部学期备份与恢复</string>
 </resources>

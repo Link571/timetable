@@ -125,6 +125,7 @@ public class CourseManagementFragment extends Fragment {
         viewModel.getActiveSemester().observe(getViewLifecycleOwner(), semester -> {
             hasSemester = semester != null;
             if (semester != null) {
+                adapter.refreshTimes(requireContext());
                 adapter.setTotalWeeks(semester.getTotalWeeks());
             }
         });

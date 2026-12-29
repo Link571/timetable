@@ -30,13 +30,6 @@ public class TimetableViewModel extends AndroidViewModel {
     private final MutableLiveData<String[]> headerDates = new MutableLiveData<>();
 
     private List<Course> visibleCourses = new ArrayList<>();
-    private java.util.Map<String, ?> appliedRules;
-
-    boolean specialDaysChanged() {
-        return activeSemester != null &&
-                !SpecialDays.prefs(getApplication(), activeSemester).getAll().equals(appliedRules);
-    }
-
     private SpecialDays specialDays;
 
     String special(int week, int day) {
@@ -100,6 +93,11 @@ public class TimetableViewModel extends AndroidViewModel {
         });
     }
 
+    int weekendCount() {
+        int periods = PreferenceUtils.getTotalPeriodCount(getApplication());
+        return ScheduleRules.activeWeekendCount(visibleCourses, currentWeek.getValue(), periods);
+    }
+
     public LiveData<List<GridItem>> getGridData() { return gridData; }
     public LiveData<Integer> getCurrentWeek() { return currentWeek; }
     public LiveData<String> getWeekInfo() { return weekInfo; }
@@ -145,8 +143,7 @@ public class TimetableViewModel extends AndroidViewModel {
         int week = currentWeek.getValue() != null ? currentWeek.getValue() : 1;
 
         if (activeSemester != null) {
-            appliedRules = SpecialDays.prefs(getApplication(), activeSemester).getAll();
-            specialDays = new SpecialDays(activeSemester, appliedRules);
+            specialDays = SpecialDays.load(getApplication(), activeSemester);
             visibleCourses = specialDays.week(allCourses, week);
             visibleCourses = new ArrayList<>(visibleCourses);
             visibleCourses.sort(java.util.Comparator.comparingInt(Course::getStartPeriod));
@@ -190,11 +187,7 @@ public class TimetableViewModel extends AndroidViewModel {
         for (Course course : visibleCourses) {
             int day = course.getDayOfWeek();
             int start = course.getStartPeriod();
-            if (day < 1 || day > 7) continue;
-            if (!ScheduleRules.occurs(course, week, totalPeriods)) {
-                if (!showOffWeek || !ScheduleRules.validSpan(start, course.getDuration(), totalPeriods)
-                        || course.getWeekPattern().isEmpty() || java.util.Collections.min(course.getWeekPattern()) > getTotalWeeks()) continue;
-            }
+            if (!ScheduleRules.visible(course, week, getTotalWeeks(), totalPeriods, showOffWeek)) continue;
             for (int offset = 0; offset < course.getDuration(); offset++) {
                 GridItem row = items.get(periodToIndex.get(start + offset));
                 WeekPatternUtils.addToSlot(row.at(day), course, week, showOffWeek);
@@ -204,12 +197,20 @@ public class TimetableViewModel extends AndroidViewModel {
         gridData.setValue(items);
     }
 
-    static boolean inProgress(Course c, String[] times, int now) {
-        int end = c.getStartPeriod() + c.getDuration() - 1;
-        if (c.getStartPeriod() < 1 || end > times.length) return false;
-        String[] range = times[end - 1].split("-");
-        return range.length == 2 && now >= ScheduleRules.minutes(times[c.getStartPeriod()-1].split("-")[0])
-                && now < ScheduleRules.minutes(range[1]);
+    static boolean inProgress(Course c, String[] times, int now, int[] counts) {
+        if (!ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), times.length)) return false;
+        int first = c.getStartPeriod() - 1;
+        for (int i = first; i < first + c.getDuration(); i++) {
+            int start = ScheduleRules.start(times[i]);
+            int end = ScheduleRules.end(times[i]);
+            if (start <= now && now < end) return true;
+            if (now < start) {
+                // Keep a short break within the same teaching block highlighted.
+                return i > first && ScheduleRules.sectionEnd(counts, i - 1) > i
+                        && start - ScheduleRules.end(times[i - 1]) <= ScheduleRules.BREAK_MINUTES;
+            }
+        }
+        return false;
     }
 
     int today() {
@@ -223,22 +224,19 @@ public class TimetableViewModel extends AndroidViewModel {
         java.util.Calendar now = java.util.Calendar.getInstance();
         int minute = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE);
         String[] times = PreferenceUtils.getPeriodTimes(getApplication());
-        int count = 0;
-        for (Course c : visibleCourses) {
-            if (!ScheduleRules.occurs(c, currentWeek.getValue(), times.length)) continue;
-            count++;
-            if (c.getDayOfWeek() != day) continue;
-            String start = times[c.getStartPeriod()-1].split("-")[0];
-            int delta = ScheduleRules.minutes(start) - minute;
-            boolean live = inProgress(c, times, minute);
-            if (live || delta > 0) return (live ? "正在上课" : "下一节 · " + delta + " 分钟后")
-                    + "\n" + c.getName() + "  ·  " + start + "  ·  " + c.getClassroom();
-        }
+        int[] counts = PreferenceUtils.getPeriodCounts(getApplication());
         if (day == 0) {
+            int count = 0;
+            for (Course c : visibleCourses)
+                if (ScheduleRules.occurs(c, currentWeek.getValue(), times.length)) count++;
             int actual = DateUtils.teachingWeek(activeSemester);
             String label = actual != 0 ? "预览" : (now.getTimeInMillis() < activeSemester.getStartDate() ? "尚未开学" : "学期已结束");
             return label + "  ·  第 " + currentWeek.getValue() + " 周共 " + count + " 次课";
         }
-        return count == 0 ? "本周暂无课程，点击空白时段添加" : "今天没有待上的课";
+        int week = currentWeek.getValue();
+        List<Course> tomorrow = day == 7 && minute >= 18 * 60
+                ? (week < getTotalWeeks() ? specialDays.week(allCourses, week + 1) : java.util.Collections.emptyList())
+                : visibleCourses;
+        return HomeSummary.describe(visibleCourses, tomorrow, week, day, times, counts, minute);
     }
 }

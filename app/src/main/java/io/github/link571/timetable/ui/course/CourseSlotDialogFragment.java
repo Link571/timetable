@@ -106,7 +106,7 @@ public class CourseSlotDialogFragment extends BottomSheetDialogFragment {
             for (Course c : dayCourses) {
                 int endPeriod = c.getStartPeriod() + c.getDuration();
                 if (period >= c.getStartPeriod() && period < endPeriod
-                        && ScheduleRules.validSpan(c.getStartPeriod(), c.getDuration(), limit)) {
+                        && ScheduleRules.visible(c, week, semester.getTotalWeeks(), limit, showOffWeek)) {
                     WeekPatternUtils.addToSlot(matched, c, week, showOffWeek);
                 }
             }

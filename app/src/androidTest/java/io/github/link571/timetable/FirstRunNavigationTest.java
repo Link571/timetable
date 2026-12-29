@@ -44,6 +44,15 @@ public class FirstRunNavigationTest {
         assertTrue(ready.getAsBoolean());
     }
 
+    // Espresso can return before a bottom sheet, fling or IME finishes moving.
+    private static void awaitSettledWindow() {
+        try {
+            InstrumentationRegistry.getInstrumentation().getUiAutomation().waitForIdle(450, 5000);
+        } catch (java.util.concurrent.TimeoutException timeout) {
+            throw new AssertionError("Window did not settle", timeout);
+        }
+    }
+
     private static ActivityScenario<MainActivity> launchEditorHost() {
         // An explicit intent skips the launcher animation that consumes the first tap.
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
@@ -148,8 +157,16 @@ public class FirstRunNavigationTest {
             for (androidx.test.espresso.ViewAction swipe : new androidx.test.espresso.ViewAction[]{
                     androidx.test.espresso.action.ViewActions.swipeLeft(),
                     androidx.test.espresso.action.ViewActions.swipeRight()}) {
-                onView(withText(course.getName())).perform(swipe);
+                onView(withId(R.id.tv_course_name)).check(matches(withText(course.getName()))).perform(swipe);
                 await(() -> db.courseDao().getCoursesBySemesterSync(id).isEmpty());
+                await(() -> {
+                    java.util.concurrent.atomic.AtomicBoolean ready = new java.util.concurrent.atomic.AtomicBoolean();
+                    scenario.onActivity(activity -> {
+                        android.view.View action = activity.findViewById(com.google.android.material.R.id.snackbar_action);
+                        ready.set(action != null && isCompletelyDisplayed().matches(action));
+                    });
+                    return ready.get();
+                });
                 onView(withId(com.google.android.material.R.id.snackbar_action))
                         .check(matches(isCompletelyDisplayed()))
                         .check((action, error) -> {
@@ -249,13 +266,13 @@ public class FirstRunNavigationTest {
         term.setActive(true);
         int id = (int) db.semesterDao().insert(term);
         term.setId(id);
-        var prefs = io.github.link571.timetable.util.SpecialDays.prefs(context,term);
+
         try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
             // Let the host window take focus before opening the modal editor.
             onView(withId(R.id.nav_view)).check(matches(isDisplayed()));
             scenario.onActivity(activity -> CourseEditDialogFragment.newInstance(null, 1, 2)
                     .showNow(activity.getSupportFragmentManager(), "add"));
-            onView(withId(R.id.et_name)).perform(replaceText("Math"), closeSoftKeyboard());
+            onView(withId(R.id.et_name)).inRoot(androidx.test.espresso.matcher.RootMatchers.isDialog()).perform(replaceText("Math"), closeSoftKeyboard());
             onView(withId(R.id.et_classroom)).perform(replaceText("A101"), closeSoftKeyboard());
             onView(withId(R.id.add_slot)).check((view,error) ->
                     view.requestRectangleOnScreen(new android.graphics.Rect(0,0,view.getWidth(),view.getHeight()),true));
@@ -267,11 +284,12 @@ public class FirstRunNavigationTest {
             java.util.List<Course> rows = db.courseDao().getCoursesBySemesterSync(id);
             assertEquals(3,rows.get(0).getDayOfWeek()+rows.get(1).getDayOfWeek());
             assertEquals(rows.get(0).getName(),rows.get(1).getName());
+            awaitSettledWindow();
             onView(withId(R.id.navigation_notifications)).perform(click());
             onView(withId(R.id.menu_special)).perform(click());
             onView(withText("＋  停课或连续放假")).perform(click());
             onView(withText("保存")).perform(click());
-            assertEquals(1,prefs.getAll().size());
+            await(() -> io.github.link571.timetable.util.SpecialDays.rules(db.semesterDao().getByIdSync(id)).size() == 1);
             onView(withText("关闭")).perform(click());
             onView(withId(R.id.menu_appearance)).perform(click());
             onView(withText("隐藏教室")).check(matches(isDisplayed()));
@@ -284,10 +302,9 @@ public class FirstRunNavigationTest {
             onView(withId(R.id.menu_special)).perform(click());
             onView(withText(org.hamcrest.Matchers.startsWith("放假 ·"))).perform(click());
             onView(withText("删除")).perform(click());
-            assertTrue(prefs.getAll().isEmpty());
+            await(() -> io.github.link571.timetable.util.SpecialDays.rules(db.semesterDao().getByIdSync(id)).isEmpty());
         } finally {
-            style.edit().clear().apply();
-            prefs.edit().clear().apply();
+            assertTrue(style.edit().clear().commit());
             db.semesterDao().deleteById(id);
         }
     }
@@ -367,14 +384,28 @@ public class FirstRunNavigationTest {
             onView(withId(R.id.et_name)).perform(replaceText("Math"), closeSoftKeyboard());
             assertEquals(BottomSheetBehavior.STATE_EXPANDED, initialState.get());
             onView(withId(R.id.custom_week_group)).check(matches(hasChildCount(0)));
-            onView(withId(R.id.course_form)).perform(swipeUp(), swipeUp());
-            onView(withId(R.id.chip_custom)).perform(click());
+            // A second fast fling can intercept the tap while NestedScrollView is decelerating.
+            var scroll = new androidx.test.espresso.action.GeneralSwipeAction(
+                    androidx.test.espresso.action.Swipe.SLOW,
+                    androidx.test.espresso.action.GeneralLocation.BOTTOM_CENTER,
+                    androidx.test.espresso.action.GeneralLocation.TOP_CENTER,
+                    androidx.test.espresso.action.Press.FINGER);
+            onView(withId(R.id.course_form)).perform(scroll);
+            awaitSettledWindow();
+            onView(withId(R.id.btn_save)).check(matches(isEnabled()));
+            onView(withId(R.id.chip_custom)).check((view,error) -> {
+                if (error != null) throw error;
+                view.requestRectangleOnScreen(new android.graphics.Rect(0,0,view.getWidth(),view.getHeight()),true);
+            });
+            awaitSettledWindow();
+            onView(withId(R.id.chip_custom)).check(matches(isCompletelyDisplayed())).perform(click());
             onView(withId(R.id.custom_week_group)).check(matches(hasChildCount(term.getTotalWeeks())));
             onView(withId(R.id.chip_all)).perform(click());
             onView(withId(R.id.course_form)).perform(swipeUp());
             onView(withId(R.id.et_notes)).check(matches(isDisplayed()));
             onView(withId(R.id.et_notes)).perform(replaceText("Draft"), closeSoftKeyboard());
             onView(withId(R.id.course_form)).perform(swipeDown(), swipeDown());
+            awaitSettledWindow();
             onView(withId(R.id.et_name)).check(matches(isDisplayed())).check(matches(withText("Math")));
             onView(withId(R.id.et_notes)).check(matches(withText("Draft")));
             onView(withId(R.id.btn_save)).check(matches(isDisplayed()));
@@ -537,6 +568,7 @@ public class FirstRunNavigationTest {
             onView(withId(android.R.id.button1)).perform(click());
             await(() -> db.semesterDao().getActiveSemesterSync() != null);
             Semester term = db.semesterDao().getActiveSemesterSync();
+            awaitSettledWindow();
             onView(withId(entryTab)).check(matches(isSelected()));
             if (entryTab != R.id.navigation_dashboard) onView(withId(R.id.navigation_dashboard)).perform(click());
             onView(withId(R.id.fab_add_course)).perform(click());

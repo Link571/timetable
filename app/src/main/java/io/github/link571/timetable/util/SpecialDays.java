@@ -1,7 +1,7 @@
 package io.github.link571.timetable.util;
 
 import android.content.Context;
-import android.content.SharedPreferences;
+
 import io.github.link571.timetable.data.model.Course;
 import io.github.link571.timetable.data.model.Semester;
 import java.util.*;
@@ -12,16 +12,24 @@ public final class SpecialDays {
         return c.get(Calendar.YEAR)*10000 + (c.get(Calendar.MONTH)+1)*100 + c.get(Calendar.DAY_OF_MONTH);
     }
 
-    public static SharedPreferences prefs(Context context, Semester term) {
-        return context.getSharedPreferences("special_days_" + term.getId(), Context.MODE_PRIVATE);
-    }
-
-    public static void forget(Context context, int id) {
-        context.deleteSharedPreferences("special_days_" + id);
+    public static Map<String,Integer> rules(Semester term) {
+        Map<String,Integer> result = new HashMap<>();
+        if (term.specialDaysJson == null) return result;
+        try {
+            org.json.JSONObject data = new org.json.JSONObject(term.specialDaysJson);
+            Iterator<String> keys = data.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                result.put(key, data.getInt(key));
+            }
+            return result;
+        } catch (org.json.JSONException invalid) {
+            throw new IllegalStateException("特殊日期数据无效", invalid);
+        }
     }
 
     public static SpecialDays load(Context context, Semester term) {
-        return new SpecialDays(term, prefs(context, term).getAll());
+        return new SpecialDays(term, rules(term));
     }
 
     private final Map<Integer,Integer> source = new HashMap<>();

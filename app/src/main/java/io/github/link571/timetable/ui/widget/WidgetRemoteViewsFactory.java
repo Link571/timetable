@@ -55,7 +55,7 @@ public class WidgetRemoteViewsFactory implements RemoteViewsService.RemoteViewsF
         for (int d = 1; d <= 7; d++) {
             dayKeys[d] = SpecialDays.key(DateUtils.getDateForDay(semester.getStartDate(), week, d));
         }
-        times = PreferenceUtils.getPeriodTimes(context);
+        times = PreferenceUtils.timesFor(context, semester);
         List<Course> all = repository.getCoursesBySemesterSync(semester.getId());
         for (Course c : SpecialDays.load(context, semester).week(all, week)) {
             if (period != Period.WEEK && c.getDayOfWeek() != day) continue;

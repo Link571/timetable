@@ -426,9 +426,13 @@ public final class ScanActivity extends AppCompatActivity {
             for(String conflict:plan.conflicts)label(body,conflict,15);
             label(body,"返回可修改或取消勾选冲突课程。继续导入会同时保留两门课。",14);
         }
-        if(PreferenceUtils.getWeekMode(this)==PreferenceUtils.WEEK_MODE_NORMAL &&
-                plan.additions.stream().anyMatch(c->c.getDayOfWeek()>5)) {
-            label(body,"含周末课程。请在设置的课表显示模式中开启周末显示。",15);
+        int weekends = ScheduleRules.weekendCount(plan.additions);
+        if (PreferenceUtils.getWeekMode(this) == PreferenceUtils.WEEK_MODE_NORMAL && weekends > 0) {
+            CheckBox option = new CheckBox(this);
+            option.setText(getString(R.string.weekend_option, weekends));
+            option.setChecked(model.expandWeekends);
+            option.setOnCheckedChangeListener((v, checked) -> model.expandWeekends = checked);
+            body.addView(option);
         }
         for(Course c:plan.additions) {
             LinearLayout item=card();

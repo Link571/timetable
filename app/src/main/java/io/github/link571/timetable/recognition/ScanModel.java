@@ -27,6 +27,7 @@ public final class ScanModel extends AndroidViewModel {
     List<Grid.Word> words;
     List<Draft> drafts=new ArrayList<>();
     List<Semester> semesters=Collections.emptyList();
+    boolean expandWeekends;
     Semester target;
     ImportPlan plan;
     int choice, weeks=18;
@@ -172,6 +173,8 @@ public final class ScanModel extends AndroidViewModel {
         saving=true;
         run(AppExecutors.getInstance().diskIO(),"正在保存课程",()->{
             plan.save(getApplication(),target,drafts);
+            if (expandWeekends && io.github.link571.timetable.util.ScheduleRules.weekendCount(plan.additions) > 0)
+                PreferenceUtils.setWeekMode(getApplication(), PreferenceUtils.WEEK_MODE_SMART);
             return ()->{saving=false; go(Step.DONE);};
         });
     }

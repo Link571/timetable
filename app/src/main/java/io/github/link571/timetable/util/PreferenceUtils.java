@@ -1,6 +1,8 @@
 package io.github.link571.timetable.util;
 
 import android.content.Context;
+import io.github.link571.timetable.data.model.Semester;
+import io.github.link571.timetable.data.database.AppDatabase;
 import android.content.SharedPreferences;
 
 import org.json.JSONArray;
@@ -21,6 +23,12 @@ public class PreferenceUtils {
     public static final int WEEK_MODE_NORMAL = 0;  // 周一至周五
     public static final int WEEK_MODE_WEEKEND = 1; // 周一至周日
 
+    public static final int WEEK_MODE_SMART = 2;
+
+    public static int displayedDays(int mode, int weekendCourses) {
+        return mode == WEEK_MODE_WEEKEND || (mode == WEEK_MODE_SMART && weekendCourses > 0) ? 7 : 5;
+    }
+
     // 默认节次时间（12节，作为初始值和回退值）
     public static final String[] DEFAULT_PERIOD_TIMES = {
         "08:00-08:45", "08:55-09:40", "09:50-10:35", "10:45-11:30",
@@ -32,29 +40,23 @@ public class PreferenceUtils {
 
     /** 上午课程节数，默认 5 */
     public static int getMorningCount(Context context) {
+        Profile profile = active;
+        if (profile != null) return profile.counts[0];
         return getPrefs(context).getInt(KEY_MORNING_COUNT, 5);
-    }
-
-    public static void setMorningCount(Context context, int count) {
-        getPrefs(context).edit().putInt(KEY_MORNING_COUNT, count).apply();
     }
 
     /** 下午课程节数，默认 5 */
     public static int getAfternoonCount(Context context) {
+        Profile profile = active;
+        if (profile != null) return profile.counts[1];
         return getPrefs(context).getInt(KEY_AFTERNOON_COUNT, 5);
-    }
-
-    public static void setAfternoonCount(Context context, int count) {
-        getPrefs(context).edit().putInt(KEY_AFTERNOON_COUNT, count).apply();
     }
 
     /** 晚课节数，默认 2 */
     public static int getEveningCount(Context context) {
+        Profile profile = active;
+        if (profile != null) return profile.counts[2];
         return getPrefs(context).getInt(KEY_EVENING_COUNT, 2);
-    }
-
-    public static void setEveningCount(Context context, int count) {
-        getPrefs(context).edit().putInt(KEY_EVENING_COUNT, count).apply();
     }
 
     /** 总节次数 = 上午 + 下午 + 晚课 */
@@ -123,6 +125,11 @@ public class PreferenceUtils {
      * 若未存储过，则返回默认 12 节时间
      */
     public static String[] getPeriodTimes(Context context) {
+        Profile profile = active;
+        return profile == null ? defaultTimes(context) : profile.times.clone();
+    }
+
+    private static String[] defaultTimes(Context context) {
         String json = getPrefs(context).getString(KEY_PERIOD_TIMES, null);
         if (json == null) return DEFAULT_PERIOD_TIMES.clone();
         try {
@@ -139,13 +146,58 @@ public class PreferenceUtils {
     }
 
     public static int[] getPeriodCounts(Context context) {
-        return new int[]{getMorningCount(context), getAfternoonCount(context), getEveningCount(context)};
+        Profile profile = active;
+        return profile == null ? defaultCounts(context) : profile.counts.clone();
     }
 
-    // Keep the active values under the original keys for the grid, widget and alarms.
-    // Snapshot each semester separately; legacy semesters inherit the old shared timetable.
-    private static final String ACTIVE_ID = "schedule_semester";
-    private static final String PROFILE = "schedule_profile_";
+    private static int[] defaultCounts(Context context) {
+        SharedPreferences p = getPrefs(context);
+        return new int[]{p.getInt(KEY_MORNING_COUNT,5), p.getInt(KEY_AFTERNOON_COUNT,5), p.getInt(KEY_EVENING_COUNT,2)};
+    }
+
+    // In-memory projection for synchronous UI readers. Room owns all saved semesters.
+    private static volatile Profile active;
+
+    private static final class Profile {
+        final int id;
+        final int[] counts;
+        final String[] times;
+
+        Profile(int id, String json) throws JSONException {
+            this.id = id;
+            JSONArray a = new JSONArray(json);
+            counts = new int[]{a.getInt(0), a.getInt(1), a.getInt(2)};
+            int n = counts[0] + counts[1] + counts[2];
+            if (n < 1 || n > 30 || a.length() != n + 3) throw new JSONException("period count");
+            times = new String[n];
+            for (int i = 0; i < n; i++) times[i] = a.getString(i + 3);
+        }
+    }
+
+    public static String legacyProfile(Context context, int id) {
+        SharedPreferences prefs = getPrefs(context);
+        String current = snapshot(defaultCounts(context), defaultTimes(context));
+        return id == prefs.getInt("schedule_semester", 0) ? current
+                : prefs.getString("schedule_profile_" + id, prefs.getString("schedule_profile_0", current));
+    }
+
+    private static Profile profile(Context context, Semester term) {
+        String data = term.scheduleJson;
+        if (data == null) data = snapshot(defaultCounts(context), defaultTimes(context));
+        try {
+            return new Profile(term.getId(), data);
+        } catch (JSONException invalid) {
+            throw new IllegalStateException("作息数据无效", invalid);
+        }
+    }
+
+    public static String[] timesFor(Context context, Semester term) {
+        return profile(context, term).times;
+    }
+
+    public static void cacheActive(Context context, Semester term) {
+        active = term == null ? null : profile(context, term);
+    }
 
     private static void putSchedule(SharedPreferences.Editor editor, int[] counts, String[] times) {
         JSONArray arr = new JSONArray();
@@ -154,61 +206,33 @@ public class PreferenceUtils {
                 .putInt(KEY_EVENING_COUNT, counts[2]).putString(KEY_PERIOD_TIMES, arr.toString());
     }
 
-    private static String snapshot(int[] counts, String[] times) {
+    public static String snapshot(int[] counts, String[] times) {
         JSONArray values = new JSONArray();
         for (int n : counts) values.put(n);
         for (String time : times) values.put(time);
         return values.toString();
     }
 
-    public static synchronized void selectSchedule(Context context, int id, int[] counts, String[] times) {
-        SharedPreferences prefs = getPrefs(context);
-        int previous = prefs.getInt(ACTIVE_ID, 0);
-        if (previous == id && times == null) return;
-        SharedPreferences.Editor editor = prefs.edit();
-        String current = snapshot(getPeriodCounts(context), getPeriodTimes(context));
-        editor.putString(PROFILE + previous, current);
-        if (times == null) {
-            String saved = prefs.getString(PROFILE + id, prefs.getString(PROFILE + 0, current));
-            try {
-                JSONArray values = new JSONArray(saved);
-                counts = new int[]{values.getInt(0), values.getInt(1), values.getInt(2)};
-                if (values.length() != 3 + counts[0] + counts[1] + counts[2]) throw new JSONException("period count");
-                times = new String[values.length() - 3];
-                for (int i = 0; i < times.length; i++) times[i] = values.getString(i + 3);
-            } catch (JSONException invalid) {
-                counts = new int[]{5, 5, 2};
-                times = DEFAULT_PERIOD_TIMES.clone();
-            }
+    public static int periodCountFor(Context context, int id) {
+        if (id == 0) return getTotalPeriodCount(context);
+        Semester term = AppDatabase.getInstance(context).semesterDao().getByIdSync(id);
+        return timesFor(context, term).length;
+    }
+
+    public static int activeScheduleId() {
+        Profile current = active;
+        return current == null ? 0 : current.id;
+    }
+
+    public static void saveSchedule(Context context, int termId, int[] counts, String[] times) {
+        if (termId == 0) {
+            SharedPreferences.Editor editor = getPrefs(context).edit();
+            putSchedule(editor, counts, times);
+            editor.apply();
+            return;
         }
-        putSchedule(editor, counts, times);
-        editor.putInt(ACTIVE_ID, id).putString(PROFILE + id, snapshot(counts, times)).apply();
-    }
-
-    public static synchronized int periodCountFor(Context context, int id) {
-        SharedPreferences prefs = getPrefs(context);
-        if (id == 0 || id == prefs.getInt(ACTIVE_ID, 0)) return getTotalPeriodCount(context);
-        String saved = prefs.getString(PROFILE + id, prefs.getString(PROFILE + 0, null));
-        if (saved == null) return getTotalPeriodCount(context);
-        try {
-            JSONArray values = new JSONArray(saved);
-            int n = values.getInt(0) + values.getInt(1) + values.getInt(2);
-            return n > 0 && n <= 30 && values.length() == n + 3 ? n : DEFAULT_PERIOD_TIMES.length;
-        } catch (JSONException invalid) {
-            return DEFAULT_PERIOD_TIMES.length;
-        }
-    }
-
-    public static void forgetSchedule(Context context, int id) {
-        getPrefs(context).edit().remove(PROFILE + id).apply();
-    }
-
-    public static synchronized void saveSchedule(Context context, int[] counts, String[] times) {
-        SharedPreferences prefs = getPrefs(context);
-        SharedPreferences.Editor editor = prefs.edit();
-        putSchedule(editor, counts, times);
-        editor.putString(PROFILE + prefs.getInt(ACTIVE_ID, 0), snapshot(counts, times)).apply();
-        io.github.link571.timetable.repository.TimetableRepository.getInstance(context).refreshSchedule();
+        io.github.link571.timetable.repository.TimetableRepository.getInstance(context)
+                .saveSchedule(termId, snapshot(counts, times));
     }
 
     // --- 显示模式 ---
@@ -242,7 +266,7 @@ public class PreferenceUtils {
     }
 
     public static int getWeekMode(Context context) {
-        return getPrefs(context).getInt(KEY_WEEK_MODE, WEEK_MODE_NORMAL);
+        return getPrefs(context).getInt(KEY_WEEK_MODE, WEEK_MODE_SMART);
     }
 
     public static void setWeekMode(Context context, int mode) {

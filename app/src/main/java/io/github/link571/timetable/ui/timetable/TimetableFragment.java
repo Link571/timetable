@@ -106,6 +106,7 @@ public class TimetableFragment extends Fragment {
         updateBarClearance(barHost.getHeight());
         viewModel = new ViewModelProvider(this).get(TimetableViewModel.class);
 
+
         binding.prev.setOnClickListener(v -> viewModel.prevWeek());
         binding.next.setOnClickListener(v -> viewModel.nextWeek());
         binding.today.setOnClickListener(v -> viewModel.showToday());
@@ -344,12 +345,18 @@ public class TimetableFragment extends Fragment {
         binding.prev.setVisibility(ready ? View.VISIBLE : View.GONE);
         binding.next.setVisibility(ready ? View.VISIBLE : View.GONE);
         binding.today.setVisibility(ready ? View.VISIBLE : View.GONE);
+        binding.weekendToggle.setVisibility(View.GONE);
         if (!ready) return;
         int week = viewModel.getCurrentWeek().getValue();
         binding.prev.setAlpha(week == 1 ? .3f : 1f);
         binding.next.setAlpha(week == semester.getTotalWeeks() ? .3f : 1f);
-        int days = PreferenceUtils.getWeekMode(requireContext()) == PreferenceUtils.WEEK_MODE_WEEKEND ? 7 : 5;
-        if (!viewModel.special(week,6).isEmpty() || !viewModel.special(week,7).isEmpty()) days = 7;
+        int mode = PreferenceUtils.getWeekMode(requireContext());
+        int count = viewModel.weekendCount();
+        int days = PreferenceUtils.displayedDays(mode, count);
+        if (days == 5 && count > 0) {
+            binding.weekendToggle.setVisibility(View.VISIBLE);
+            binding.weekendToggle.setText(getString(R.string.weekend_hidden, count));
+        }
         if (adapter == null) adapter = new TimetableAdapter(requireContext(), this::openSlot);
         adapter.render(binding, viewModel.getGridData().getValue(), viewModel.getHeaderDates().getValue(), viewModel.today(), days, week);
     }
@@ -394,8 +401,7 @@ public class TimetableFragment extends Fragment {
         }
         lastStyle = style;
         lastAccent = accent;
-        if (viewModel.specialDaysChanged()) viewModel.refreshGrid();
-        else if (pendingRender || renderedMinute != System.currentTimeMillis() / 60000) render();
+        if (pendingRender || renderedMinute != System.currentTimeMillis() / 60000) render();
         lastDate = date;
         binding.getRoot().postDelayed(tick, 60000 - System.currentTimeMillis() % 60000);
     }

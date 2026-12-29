@@ -79,6 +79,15 @@
                     android:drawableStart="@drawable/ic_pref_time"
                     android:layout_marginBottom="12dp" />
 
+                <TextView android:id="@+id/retained_info" style="@style/SemesterHint"
+                    android:visibility="gone" />
+                <Button android:id="@+id/adjust_term" android:visibility="gone"
+                    style="@style/Widget.MaterialComponents.Button.TextButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/adjust_term" />
+                <CheckBox android:id="@+id/repair_period" android:visibility="gone"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/repair_period" />
                 <LinearLayout style="@style/SettingsRow">
                     <TextView
                         android:layout_width="wrap_content"
@@ -98,11 +107,10 @@
                     </FrameLayout>
                 </LinearLayout>
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:text="@string/start_period"
+                <LinearLayout android:id="@+id/period_controls" android:orientation="vertical"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" android:text="@string/start_period"
                     android:textColor="@color/text_primary" />
                 <GridLayout
                     android:id="@+id/start_grid"
@@ -132,6 +140,10 @@
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/blue_primary" />
+                </LinearLayout>
+                <CheckBox android:id="@+id/repair_weeks" android:visibility="gone"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/repair_weeks" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

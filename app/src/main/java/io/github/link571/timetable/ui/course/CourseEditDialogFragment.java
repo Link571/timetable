@@ -21,6 +21,9 @@ import io.github.link571.timetable.databinding.DialogCourseEditBinding;
 import io.github.link571.timetable.repository.TimetableRepository;
 import io.github.link571.timetable.util.ColorUtils;
 import io.github.link571.timetable.util.PreferenceUtils;
+import io.github.link571.timetable.util.ScheduleRules;
+import io.github.link571.timetable.ui.settings.AddSemesterDialog;
+import io.github.link571.timetable.ui.settings.CourseTimeSettingsDialog;
 import io.github.link571.timetable.util.WeekPatternUtils;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
@@ -51,6 +54,8 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
     private int selectedColor;
     private String selectedPatternType = WeekPatternUtils.PRESET_ALL;
     private int occurrence;
+    private boolean retainedPeriod, retainedWeeks;
+    private List<Integer> initialWeeks;
     private Semester editingSemester;
     private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
 
@@ -109,6 +114,11 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         if (day > 0) binding.spinnerDay.setSelection(day - 1);
         startPeriod = existingCourse == null ? Math.max(1, presetPeriod) : existingCourse.getStartPeriod();
         duration = existingCourse == null ? 1 : existingCourse.getDuration();
+        int limit = PreferenceUtils.getTotalPeriodCount(requireContext());
+        retainedPeriod = existingCourse != null && occurrence == 0 && !ScheduleRules.validSpan(startPeriod, duration, limit);
+        // Only the repair draft is bounded by today's picker, never the original course.
+        startPeriod = Math.max(1, Math.min(startPeriod, limit));
+        duration = Math.min(duration, limit - startPeriod + 1);
         if (savedInstanceState != null) {
             startPeriod = savedInstanceState.getInt(ARG_PERIOD, startPeriod);
             duration = savedInstanceState.getInt("duration", duration);
@@ -163,6 +173,10 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
 
                 if (existingCourse != null) {
                     fillExistingData(existingCourse, semester);
+                    if (semester != null && occurrence == 0) {
+                        initialWeeks = selectedWeeks(semester);
+                        setupRetention(semester);
+                    }
                     binding.btnDelete.setVisibility(occurrence == 0 ? View.VISIBLE : View.GONE);
                     if (occurrence > 0) {
                         binding.weekPanel.setVisibility(View.GONE);
@@ -172,6 +186,34 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
                 }
             });
         });
+    }
+
+    private void setupRetention(Semester term) {
+        retainedWeeks = !ScheduleRules.validWeeks(existingCourse.getWeekPattern(), term.getTotalWeeks());
+        if (!retainedPeriod && !retainedWeeks) return;
+        int start = existingCourse.getStartPeriod();
+        binding.retainedInfo.setText(getString(R.string.retained_info, start,
+                start + existingCourse.getDuration() - 1, existingCourse.getWeekPattern().toString()));
+        binding.retainedInfo.setVisibility(View.VISIBLE);
+        binding.adjustTerm.setVisibility(View.VISIBLE);
+        binding.adjustTerm.setOnClickListener(v -> new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("调整后重新打开课程，即可按新范围编辑")
+                .setItems(new String[]{"调整学期", "调整作息"}, (d, i) -> {
+                    if (i == 0) AddSemesterDialog.edit(this, term);
+                    else new CourseTimeSettingsDialog().show(getChildFragmentManager(), "times");
+                }).show());
+        if (retainedPeriod) {
+            binding.repairPeriod.setVisibility(View.VISIBLE);
+            binding.periodControls.setVisibility(binding.repairPeriod.isChecked() ? View.VISIBLE : View.GONE);
+            binding.repairPeriod.setOnCheckedChangeListener((v, checked) ->
+                    binding.periodControls.setVisibility(checked ? View.VISIBLE : View.GONE));
+        }
+        if (retainedWeeks) {
+            binding.repairWeeks.setVisibility(View.VISIBLE);
+            binding.weekPanel.setVisibility(binding.repairWeeks.isChecked() ? View.VISIBLE : View.GONE);
+            binding.repairWeeks.setOnCheckedChangeListener((v, checked) ->
+                    binding.weekPanel.setVisibility(checked ? View.VISIBLE : View.GONE));
+        }
     }
 
     private void setupDaySpinner() {
@@ -358,14 +400,18 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             Toast.makeText(requireContext(), "请先创建学期", Toast.LENGTH_SHORT).show();
             return;
         }
-        if (!io.github.link571.timetable.util.ScheduleRules.validSpan(startPeriod,
+        boolean keepPeriod = retainedPeriod && !binding.repairPeriod.isChecked();
+        boolean keepWeeks = retainedWeeks && !binding.repairWeeks.isChecked();
+        if (!keepPeriod && !ScheduleRules.validSlot(binding.spinnerDay.getSelectedItemPosition() + 1, startPeriod,
                 duration, PreferenceUtils.getTotalPeriodCount(requireContext()))) {
             Toast.makeText(requireContext(), "连课超出当天最后一节", Toast.LENGTH_SHORT).show();
             return;
         }
-        List<Integer> finalWeeks = selectedWeeks(semester);
+        List<Integer> finalWeeks = keepWeeks ? new ArrayList<>(existingCourse.getWeekPattern()) : selectedWeeks(semester);
+        if (!retainedWeeks && finalWeeks.equals(initialWeeks))
+            finalWeeks = new ArrayList<>(existingCourse.getWeekPattern());
         if (occurrence > 0) finalWeeks = Collections.singletonList(occurrence);
-        if (!io.github.link571.timetable.util.ScheduleRules.validWeeks(finalWeeks, semester.getTotalWeeks())) {
+        if (!keepWeeks && !ScheduleRules.validWeeks(finalWeeks, semester.getTotalWeeks())) {
             Toast.makeText(requireContext(), "请选择至少一周", Toast.LENGTH_SHORT).show();
             return;
         }
@@ -375,8 +421,8 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         course.setTeacher(binding.etTeacher.getText().toString().trim());
         course.setClassroom(classroom);
         course.setDayOfWeek(binding.spinnerDay.getSelectedItemPosition() + 1);
-        course.setStartPeriod(startPeriod);
-        course.setDuration(duration);
+        course.setStartPeriod(keepPeriod ? existingCourse.getStartPeriod() : startPeriod);
+        course.setDuration(keepPeriod ? existingCourse.getDuration() : duration);
         course.setWeekPattern(finalWeeks);
         course.setColor(selectedColor);
         course.setSemesterId(semester.getId());
@@ -392,9 +438,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             extra.setStartPeriod(slot.getStartPeriod());
             extra.setDuration(slot.getDuration());
             extra.setWeekPattern(slot.getWeekPattern());
-            if (!io.github.link571.timetable.util.ScheduleRules.validSpan(extra.getStartPeriod(),
-                    extra.getDuration(), PreferenceUtils.getTotalPeriodCount(requireContext()))
-                    || !io.github.link571.timetable.util.ScheduleRules.validWeeks(extra.getWeekPattern(), semester.getTotalWeeks())) {
+            if (!ScheduleRules.fits(extra, semester.getTotalWeeks(), PreferenceUtils.getTotalPeriodCount(requireContext()))) {
                 Toast.makeText(requireContext(), "请检查其他上课时间的节次和周次", Toast.LENGTH_LONG).show();
                 return;
             }

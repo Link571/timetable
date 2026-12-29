@@ -63,4 +63,8 @@
     <string name="delete_group_slot">删除时段</string>
     <string name="save_group_slot">保存时段</string>
     <string name="confirm_group_slot">仅删除当前上课时段？其他时段将保留。</string>
+    <string name="adjust_term">调整学期或作息</string>
+    <string name="repair_period">修正时间（用下方节次替换原节次）</string>
+    <string name="repair_weeks">修正周次（仅保存下方选择的周次）</string>
+    <string name="retained_info">原安排为第 %1$d–%2$d 节，周次 %3$s。超出范围的部分暂停生效。默认保留原安排，勾选后才会替换对应字段。</string>
 </resources>

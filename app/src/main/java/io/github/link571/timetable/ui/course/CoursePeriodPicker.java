@@ -42,13 +42,13 @@ final class CoursePeriodPicker {
         form.startGrid.setColumnCount(columns);
         for (int i = 1; i <= total; i++) {
             int period = i;
-            addTile(form.startGrid, period, true).setOnClickListener(v -> selectStart(period));
+            addTile(form.startGrid, period, true).setOnClickListener(v -> selectStart(period, true));
         }
         duration = Math.max(1, count);
-        selectStart(Math.max(1, Math.min(total, first)));
+        selectStart(Math.max(1, Math.min(total, first)), false);
     }
 
-    private void selectStart(int first) {
+    private void selectStart(int first, boolean user) {
         start = first;
         for (int i = 0; i < total; i++) {
             form.startGrid.getChildAt(i).setSelected(i + 1 == start);
@@ -58,12 +58,12 @@ final class CoursePeriodPicker {
         form.endGrid.setColumnCount(Math.max(1, Math.min(columns == 3 && available == 4 ? 2 : columns, available)));
         for (int i = 0; i < available; i++) {
             int count = i + 1;
-            addTile(form.endGrid, start + i, false).setOnClickListener(v -> selectDuration(count));
+            addTile(form.endGrid, start + i, false).setOnClickListener(v -> selectDuration(count, true));
         }
-        selectDuration(Math.min(duration, available));
+        selectDuration(Math.min(duration, available), user);
     }
 
-    private void selectDuration(int count) {
+    private void selectDuration(int count, boolean user) {
         duration = count;
         int end = start + count - 1;
         for (int i = 0; i < form.endGrid.getChildCount(); i++) {
@@ -76,7 +76,7 @@ final class CoursePeriodPicker {
         String to = clock(end, false);
         form.periodSummary.setText(from.isEmpty() || to.isEmpty() ? range
                 : context.getString(R.string.period_clock_summary, range, from, to));
-        listener.onSelection(start, count);
+        if (user) listener.onSelection(start, count);
     }
 
     private String clock(int period, boolean first) {

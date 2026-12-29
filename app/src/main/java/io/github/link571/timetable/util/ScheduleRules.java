@@ -80,6 +80,42 @@ public final class ScheduleRules {
         return 0;
     }
 
+    public static final int MAX_DURATION = 4;
+
+    public static boolean validDay(int day) {
+        return day >= 1 && day <= 7;
+    }
+
+    public static boolean validSlot(int day, int start, int duration, int periods) {
+        return validDay(day) && duration <= MAX_DURATION && validSpan(start, duration, periods);
+    }
+
+    public static boolean fits(Course c, int weeks, int periods) {
+        return validSlot(c.getDayOfWeek(), c.getStartPeriod(), c.getDuration(), periods)
+                && validWeeks(c.getWeekPattern(), weeks);
+    }
+
+    public static boolean visible(Course c, int week, int weeks, int periods, boolean showOffWeek) {
+        if (week < 1 || week > weeks) return false;
+        if (occurs(c, week, periods)) return true;
+        if (!showOffWeek || c.getWeekPattern() == null
+                || !validSlot(c.getDayOfWeek(), c.getStartPeriod(), c.getDuration(), periods)) return false;
+        for (int w : c.getWeekPattern()) if (w >= 1 && w <= weeks) return true;
+        return false;
+    }
+
+    public static int activeWeekendCount(List<Course> courses, int week, int periods) {
+        int count = 0;
+        for (Course c : courses) if (c.getDayOfWeek() > 5 && occurs(c, week, periods)) count++;
+        return count;
+    }
+
+    public static int weekendCount(List<Course> courses) {
+        int count = 0;
+        for (Course c : courses) if (c.getDayOfWeek() > 5) count++;
+        return count;
+    }
+
     public static boolean validWeeks(List<Integer> pattern, int weeks) {
         if (pattern == null || pattern.isEmpty()) return false;
         for (int week : pattern) if (week < 1 || week > weeks) return false;
@@ -94,7 +130,7 @@ public final class ScheduleRules {
     }
 
     public static boolean occurs(Course c, int week, int periods) {
-        return validSpan(c.getStartPeriod(), c.getDuration(), periods)
+        return week > 0 && validSlot(c.getDayOfWeek(), c.getStartPeriod(), c.getDuration(), periods)
                 && WeekPatternUtils.isActiveInWeek(c.getWeekPattern(), week);
     }
 

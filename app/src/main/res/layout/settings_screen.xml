@@ -248,20 +248,16 @@
         <com.google.android.material.card.MaterialCardView android:id="@+id/panel_display"
             android:visibility="gone" style="@style/PreferenceCard">
             <LinearLayout style="@style/SettingsCardContent">
-                <LinearLayout style="@style/SettingsRow">
-                    <TextView style="@style/SettingsRowLabel" android:text="@string/week_mode_weekend" />
-                    <com.google.android.material.switchmaterial.SwitchMaterial
-                        android:id="@+id/switch_weekend_mode"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
-                </LinearLayout>
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:text="@string/week_mode_hint"
-                    android:textAppearance="@style/TextAppearance.MaterialComponents.Caption"
-                    android:textColor="@color/text_secondary" />
+                <RadioGroup android:id="@+id/week_modes"
+                    android:layout_width="match_parent" android:layout_height="wrap_content">
+                    <RadioButton android:id="@+id/week_smart" android:text="@string/week_smart"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" />
+                    <RadioButton android:id="@+id/week_workdays" android:text="@string/week_workdays"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" />
+                    <RadioButton android:id="@+id/week_full" android:text="@string/week_full"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp" />
+                </RadioGroup>
+                <TextView style="@style/SemesterHint" android:text="@string/week_mode_hint" />
                 <View android:layout_width="match_parent" android:layout_height="1dp"
                     android:layout_marginTop="16dp" android:layout_marginBottom="8dp"
                     android:background="@color/settings_line" />

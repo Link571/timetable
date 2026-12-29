@@ -21,6 +21,10 @@ public class Semester {
 
     private boolean isActive;
 
+    // Keep each term's timetable and calendar atomic with its Room row.
+    public String scheduleJson;
+    public String specialDaysJson;
+
     public Semester() {}
 
     public int getId() { return id; }

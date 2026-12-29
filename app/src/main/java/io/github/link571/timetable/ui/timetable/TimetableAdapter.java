@@ -113,6 +113,7 @@ final class TimetableAdapter {
         int height = dp((wide ? 74 : 60) * Math.max(1f, context.getResources().getConfiguration().fontScale));
         int gap = dp(wide ? 30 : 24);
         String[] times = PreferenceUtils.getPeriodTimes(context);
+        int[] counts = PreferenceUtils.getPeriodCounts(context);
         boolean rebuild = !matchesLayout(width, days, rows, times);
         if (rebuild) {
             b.grid.removeAllViews();
@@ -187,7 +188,7 @@ final class TimetableAdapter {
                     v.requestLayout();
                 }
                 boolean active = first != null && WeekPatternUtils.isActiveInWeek(first.getWeekPattern(), week);
-                boolean live = active && d == today && TimetableViewModel.inProgress(first, times, minute);
+                boolean live = active && d == today && TimetableViewModel.inProgress(first, times, minute, counts);
                 boolean highlight = first == null && d == today;
                 if (slot.first == first && slot.count == courses.size() && slot.active == active
                         && slot.live == live && slot.today == highlight) continue;

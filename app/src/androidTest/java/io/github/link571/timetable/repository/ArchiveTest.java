@@ -131,8 +131,7 @@ public class ArchiveTest {
             assertEquals(Arrays.asList(1,19),first.getWeekPattern());
         } finally {
             db.semesterDao().deleteById(id);
-            PreferenceUtils.selectSchedule(app,0,null,null);
-            PreferenceUtils.forgetSchedule(app,id);
+            PreferenceUtils.cacheActive(app,null);
         }
     }
 
@@ -157,8 +156,7 @@ public class ArchiveTest {
             }
         } finally {
             for (int id : inserted) db.semesterDao().deleteById(id);
-            PreferenceUtils.selectSchedule(app,0,counts,times);
-            for (int id : inserted) PreferenceUtils.forgetSchedule(app,id);
+            PreferenceUtils.cacheActive(app,null);
         }
     }
 
@@ -202,9 +200,9 @@ public class ArchiveTest {
 
             int saturday = SpecialDays.key(DateUtils.getDateForDay(monday,1,6));
             int nextMonday = SpecialDays.key(DateUtils.getDateForDay(monday,2,1));
-            var prefs = SpecialDays.prefs(app,term);
+
             for (int from : new int[]{key,nextMonday}) {
-                prefs.edit().putInt(saturday+"-"+saturday,from).apply();
+                db.semesterDao().updateSpecialDays(id,new org.json.JSONObject().put(saturday+"-"+saturday+"-补课",from).toString());
                 factory.onDataSetChanged();
                 Set<Long> ids = new HashSet<>();
                 for (int i=0;i<factory.getCount();i++) assertTrue(ids.add(factory.getItemId(i)));
@@ -213,15 +211,13 @@ public class ArchiveTest {
                 factory.onDataSetChanged();
                 assertEquals(mondayId,factory.getItemId(0));
             }
-            prefs.edit().clear().apply();
+            db.semesterDao().updateSpecialDays(id,"{}");
             factory.onDataSetChanged();
             for (int i=0;i<factory.getCount();i++)
                 assertNotEquals(ScheduleRules.occurrenceId(saturday,first.getId()),factory.getItemId(i));
         } finally {
             db.semesterDao().deleteById(id);
-            SpecialDays.forget(app,id);
-            PreferenceUtils.selectSchedule(app,0,counts,times);
-            PreferenceUtils.forgetSchedule(app,id);
+            PreferenceUtils.cacheActive(app,null);
         }
     }
 }

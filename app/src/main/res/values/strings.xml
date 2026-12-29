@@ -8,8 +8,10 @@
     <string name="add_course">添加课程</string>
     <string name="empty_course_list">暂无课程，点击右下角添加</string>
     <string name="week_mode_title">课表显示模式</string>
-    <string name="week_mode_weekend">显示周末课程（周一至周日）</string>
-    <string name="week_mode_hint">关闭后课表仅显示周一至周五</string>
+    <string name="week_smart">智能模式 · 周末有课时展开</string>
+    <string name="week_workdays">工作日模式 · 周一至周五</string>
+    <string name="week_full">完整模式 · 周一至周日</string>
+    <string name="week_mode_hint">智能模式按所选周的实际课程调整列数，包含补课。显示模式不影响上课提醒和桌面组件。</string>
     <string name="confirm_delete_semester">确定删除「%1$s」及其所有课程吗？\n此操作不可撤销。</string>
     <string name="edit_named_semester">编辑学期「%1$s」</string>
     <string name="delete_named_semester">删除学期「%1$s」</string>
@@ -43,7 +45,7 @@
     <string name="section_afternoon">下午课程</string>
     <string name="section_evening">晚课</string>
 
-    <string name="week_mode_saved">显示模式已保存，切换到课表页即可查看</string>
+
 
     <string name="open_source_license">开源协议</string>
     <string name="license_close">关闭</string>

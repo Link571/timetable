@@ -9,6 +9,9 @@ val packageProjectLicense by tasks.registering(Sync::class) {
 
 val exampleArchive by tasks.registering(Sync::class) {
     from(rootProject.file("docs/example-semester.json"))
+    from("schemas/io.github.link571.timetable.data.database.AppDatabase/2.json") {
+        rename { "room-v2.json" }
+    }
     into(layout.buildDirectory.dir("generated/archiveFixture"))
 }
 
@@ -26,8 +29,8 @@ android {
         applicationId = "io.github.link571.timetable"
         minSdk = 24
         targetSdk = 35
-        versionCode = 11
-        versionName = "v2.3.3"
+        versionCode = 12
+        versionName = "v2.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {

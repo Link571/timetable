@@ -47,10 +47,21 @@ public class NotificationHelper {
                 PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
         if (old != null) manager.cancel(old);
         if (semester == null || !PreferenceUtils.isReminderEnabled(context)) return 0;
+        // All scheduling runs on serial diskIO. Keep today's and tomorrow's receipts
+        // (a reminder can fire before midnight) across restarts and permission changes.
+        android.content.SharedPreferences receipts = context.getSharedPreferences("reminder_receipts", Context.MODE_PRIVATE);
+        java.util.Set<String> previous = receipts.getStringSet("sent", java.util.Collections.emptySet());
+        java.util.Set<String> sent = new java.util.HashSet<>(previous);
+        int today = SpecialDays.key(java.util.Calendar.getInstance());
+        sent.removeIf(value -> (Long.parseLong(value) >>> 32) < today);
         long next = ReminderPlan.next(semester, courses, SpecialDays.load(context, semester),
-                PreferenceUtils.getPeriodTimes(context), PreferenceUtils.getReminderMinutes(context),
-                System.currentTimeMillis(), firedAt, (course, key) ->
-                        showReminderNotification(context, course, key));
+                PreferenceUtils.timesFor(context, semester), PreferenceUtils.getReminderMinutes(context),
+                System.currentTimeMillis(), firedAt, key -> !sent.isEmpty() && sent.contains(Long.toString(key)),
+                (course, key) -> {
+                    if (showReminderNotification(context, course, key)) sent.add(Long.toString(key));
+                });
+        if (!sent.equals(previous) && !receipts.edit().putStringSet("sent", sent).commit())
+            Log.w(TAG, "Could not persist notification receipts");
         if (next == 0) return 0;
         intent.putExtra("trigger", next);
         PendingIntent alarm = PendingIntent.getBroadcast(context, 0, intent,
@@ -67,9 +78,9 @@ public class NotificationHelper {
         return next;
     }
 
-    private static void showReminderNotification(Context context, Course course, long key) {
+    private static boolean showReminderNotification(Context context, Course course, long key) {
         int period = course.getStartPeriod();
-        post(context, "lesson:" + key, "上课提醒：" + course.getName(),
+        return post(context, "lesson:" + key, "上课提醒：" + course.getName(),
                 "地点：" + course.getClassroom() + " | 第" + period + "节 "
                         + WeekPatternUtils.getPeriodTime(context, period));
     }

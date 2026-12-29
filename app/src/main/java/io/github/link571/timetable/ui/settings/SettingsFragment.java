@@ -2,19 +2,12 @@ package io.github.link571.timetable.ui.settings;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import android.content.Intent;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.graphics.drawable.GradientDrawable;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.RadioGroup;
-import io.github.link571.timetable.MainActivity;
-import io.github.link571.timetable.ui.widget.TimetableWidgetProvider;
 import io.github.link571.timetable.ui.widget.TimetableWidgetProvider.Period;
 import android.widget.Toast;
 
@@ -25,19 +18,12 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 
-import io.github.link571.timetable.BuildConfig;
 import io.github.link571.timetable.data.model.Semester;
 import io.github.link571.timetable.databinding.SettingsScreenBinding;
 import io.github.link571.timetable.R;
-import io.github.link571.timetable.util.ColorUtils;
 import io.github.link571.timetable.util.DateUtils;
-import io.github.link571.timetable.util.NotificationHelper;
 import io.github.link571.timetable.util.PreferenceUtils;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
 import io.github.link571.timetable.databinding.ItemSemesterBinding;
 import java.text.SimpleDateFormat;
@@ -47,12 +33,10 @@ import java.util.Locale;
 
 public class SettingsFragment extends Fragment {
 
-    private final androidx.activity.result.ActivityResultLauncher<String> backgroundPicker =
-            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(),
-                    uri -> {
-                        if (uri != null) GridStyle.saveImage(requireContext(), uri);
-                    });
-
+    private final ThemeSettings theme = new ThemeSettings(this);
+    private final TransferSettings transfer = new TransferSettings(this);
+    private final ReminderSettings reminders = new ReminderSettings(this);
+    private final AboutSettings about = new AboutSettings(this);
     private SettingsScreenBinding binding;
     private Runnable widgetFallback;
     private int selectedMenu;
@@ -100,7 +84,7 @@ public class SettingsFragment extends Fragment {
         binding.panelSemester.setVisibility(menuId == R.id.menu_semester ? View.VISIBLE : View.GONE);
         binding.panelWeek.setVisibility(menuId == R.id.menu_week ? View.VISIBLE : View.GONE);
         binding.panelReminder.setVisibility(menuId == R.id.menu_reminder ? View.VISIBLE : View.GONE);
-        updateReminderStatus();
+        reminders.updateReminderStatus();
         binding.panelDisplay.setVisibility(menuId == R.id.menu_display ? View.VISIBLE : View.GONE);
         binding.panelTheme.setVisibility(menuId == R.id.menu_theme ? View.VISIBLE : View.GONE);
         binding.panelFonts.getRoot().setVisibility(menuId == R.id.menu_font ? View.VISIBLE : View.GONE);
@@ -138,34 +122,6 @@ public class SettingsFragment extends Fragment {
                 ? binding.menuScroll.getScrollY() : menuScroll);
     }
 
-    private final androidx.activity.result.ActivityResultLauncher<String> exportFile =
-            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
-                    uri -> { if (uri != null) transfer(1, uri); });
-    private final androidx.activity.result.ActivityResultLauncher<String[]> importFile =
-            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-                    uri -> { if (uri != null) transfer(2, uri); });
-
-    private void transfer(int mode, Uri uri) {
-        if (mode == 2) {
-            ArchiveDialog.open(uri).show(getChildFragmentManager(), "archive_preview");
-            return;
-        }
-        android.content.Context context = requireContext().getApplicationContext();
-        io.github.link571.timetable.data.AppExecutors.getInstance().diskIO().execute(() -> {
-            io.github.link571.timetable.repository.SemesterArchive archive = new io.github.link571.timetable.repository.SemesterArchive(context);
-            String message;
-            try {
-                if (mode == 0) archive.copy();
-                else archive.exportTo(uri);
-                message = mode == 1 ? "课表已导出" : "已创建并切换至新学期，请核对开学日期";
-            } catch (Exception error) {
-                message = error instanceof IllegalStateException ? "请先创建学期" : "操作失败，请检查文件格式或读写权限";
-            }
-            String result = message;
-            new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
-                    Toast.makeText(context, result, Toast.LENGTH_LONG).show());
-        });
-    }
     private SettingsViewModel viewModel;
 
     @Nullable
@@ -194,28 +150,20 @@ public class SettingsFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(SettingsViewModel.class);
 
         setupMenu(savedInstanceState);
-        binding.panelTransfer.transferActions.setClipToOutline(true);
-        binding.panelTransfer.scanImport.setOnClickListener(v -> io.github.link571.timetable.recognition.ScanActivity.open(requireContext()));
-        binding.panelTransfer.actionCopy.setOnClickListener(v -> transfer(0, null));
-        binding.panelTransfer.actionExport.setOnClickListener(v -> exportFile.launch("timetable.json"));
-        binding.panelTransfer.actionImport.setOnClickListener(v ->
-                importFile.launch(new String[]{"application/json", "text/plain"}));
-        setupReminderSettings();
-        setupThemeColorPicker();
-        setupWeekModeToggle();
+        transfer.bind(binding, viewModel);
+        getChildFragmentManager().setFragmentResultListener("backup_restored",getViewLifecycleOwner(), (key, data) -> {
+            reminders.updateMinutesDisplay();
+            setupWeekModeToggle();
+        });
+        reminders.bind(binding, viewModel);
+        theme.bind(binding);
         setupFonts(savedInstanceState);
         bindWidget(binding.panelWidgets.pinToday, binding.panelWidgets.addToday, Period.TODAY);
         bindWidget(binding.panelWidgets.pinTomorrow, binding.panelWidgets.addTomorrow, Period.TOMORROW);
         bindWidget(binding.panelWidgets.pinWeek, binding.panelWidgets.addWeek, Period.WEEK);
         binding.panelWidgets.widgetHelp.setOnClickListener(v -> showWidgetHelp());
 
-        // 动态设置版本号
-        binding.tvAppVersion.setText(getString(R.string.app_version, BuildConfig.VERSION_NAME));
-        binding.githubAddress.setText(GitHubRelease.REPOSITORY.substring("https://".length()));
-        binding.githubRepo.setOnClickListener(v -> openLink(GitHubRelease.REPOSITORY));
-        binding.openLicense.setOnClickListener(v -> showLicense());
-        binding.checkUpdates.setOnClickListener(v -> viewModel.checkUpdates());
-        viewModel.getUpdate().observe(getViewLifecycleOwner(), this::showUpdate);
+        about.bind(binding, viewModel);
 
         var activeTerm = viewModel.getActiveSemester();
         binding.menuSpecial.setOnClickListener(v -> {
@@ -223,7 +171,6 @@ public class SettingsFragment extends Fragment {
             if (term == null) Toast.makeText(requireContext(),"请先创建学期",Toast.LENGTH_SHORT).show();
             else new SpecialDayDialog(requireContext(), term).show();
         });
-        binding.menuAppearance.setOnClickListener(v -> GridStyle.show(requireContext(), () -> backgroundPicker.launch("image/*")));
         binding.menuTime.setOnClickListener(v -> {
             new CourseTimeSettingsDialog().show(getParentFragmentManager(), "CourseTimeSettings");
         });
@@ -232,17 +179,6 @@ public class SettingsFragment extends Fragment {
         binding.btnAddSemester.setOnClickListener(v -> AddSemesterDialog.show(this));
 
         activeTerm.observe(getViewLifecycleOwner(), semester -> {
-            var panel = binding.panelTransfer;
-            panel.term.setText(semester == null ? getString(R.string.transfer_empty) : semester.getName());
-            panel.termInfo.setVisibility(semester == null ? View.GONE : View.VISIBLE);
-            if (semester != null) {
-                panel.termInfo.setText(getString(R.string.semester_info,
-                        DateUtils.formatMondayDate(semester.getStartDate()), semester.getTotalWeeks()));
-            }
-            for (View action : new View[]{panel.actionCopy, panel.actionExport}) {
-                action.setEnabled(semester != null);
-                action.setAlpha(semester == null ? .45f : 1f);
-            }
             binding.btnWeekMinus.setEnabled(semester != null);
             binding.btnWeekPlus.setEnabled(semester != null);
             if (semester != null) {
@@ -279,54 +215,6 @@ public class SettingsFragment extends Fragment {
         }
     }
 
-    private void openLink(String url) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
-        } catch (android.content.ActivityNotFoundException | SecurityException e) {
-            Toast.makeText(requireContext(), R.string.no_browser, Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void showLicense() {
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                requireContext().getAssets().open("LICENSE"), StandardCharsets.UTF_8))) {
-            StringBuilder text = new StringBuilder();
-            String line;
-            while ((line = reader.readLine()) != null) {
-                text.append(line).append('\n');
-            }
-            new MaterialAlertDialogBuilder(requireContext())
-                    .setTitle(R.string.open_source_license)
-                    .setMessage(text.toString().trim())
-                    .setPositiveButton(R.string.license_close, null)
-                    .show();
-        } catch (IOException e) {
-            Toast.makeText(requireContext(), R.string.license_unavailable, Toast.LENGTH_SHORT).show();
-        }
-    }
-
-    private void showUpdate(GitHubRelease release) {
-        boolean checking = release.status == GitHubRelease.Status.CHECKING;
-        binding.checkUpdates.setEnabled(!checking);
-        binding.checkUpdates.setText(checking ? R.string.checking_updates : R.string.check_updates);
-        binding.updateStatus.setVisibility(checking ? View.GONE : View.VISIBLE);
-        binding.viewRelease.setVisibility(checking || release.status == GitHubRelease.Status.CURRENT
-                ? View.GONE : View.VISIBLE);
-        binding.viewRelease.setOnClickListener(v -> openLink(release.status == GitHubRelease.Status.NEWER
-                ? GitHubRelease.RELEASES + "/tag/" + release.tag : GitHubRelease.RELEASES));
-        switch (release.status) {
-            case NEWER:
-                binding.updateStatus.setText(getString(R.string.update_available, release.tag));
-                break;
-            case CURRENT: binding.updateStatus.setText(R.string.latest_installed); break;
-            case MISSING: binding.updateStatus.setText(R.string.release_missing); break;
-            case LIMIT: binding.updateStatus.setText(R.string.release_limit); break;
-            case UNKNOWN_TAG: binding.updateStatus.setText(R.string.release_unknown); break;
-            case FAILED: binding.updateStatus.setText(R.string.release_failed); break;
-            case CHECKING: break;
-        }
-    }
-
     private void setupWeekStepper(Semester semester) {
         int autoWeek = DateUtils.calculateCurrentWeek(semester.getStartDate(), semester.getTotalWeeks());
         binding.tvWeekDisplay.setText(getString(R.string.week_display, autoWeek));
@@ -349,18 +237,6 @@ public class SettingsFragment extends Fragment {
                 }).show();
     }
 
-    private final androidx.activity.result.ActivityResultLauncher<String> notificationPermission =
-            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), granted -> {
-                if (binding == null) return;
-                if (granted) {
-                    requestExactAlarmPermissionIfNeeded();
-                    viewModel.rescheduleReminders();
-                } else {
-                    binding.switchReminder.setChecked(false);
-                    Toast.makeText(requireContext(), "未授予通知权限，提醒已关闭", Toast.LENGTH_SHORT).show();
-                }
-            });
-
     @Override public void onStart() {
         super.onStart();
         if (PreferenceUtils.isReminderEnabled(requireContext())) viewModel.rescheduleReminders();
@@ -368,182 +244,8 @@ public class SettingsFragment extends Fragment {
 
     @Override public void onResume() {
         super.onResume();
-        updateReminderStatus();
-    }
-
-    private void updateReminderStatus() {
-        if (binding == null || selectedMenu != R.id.menu_reminder) return;
-        android.content.Context context = requireContext();
-        boolean enabled = PreferenceUtils.isReminderEnabled(context);
-        boolean allowed = NotificationHelper.canPostNotifications(context);
-        boolean channel = NotificationHelper.channelEnabled(context);
-        boolean exact = NotificationHelper.canScheduleExactAlarms(context);
-        Long trigger = viewModel.nextReminder().getValue();
-        String next;
-        if (!enabled) next = "未开启提醒";
-        else if (!allowed || !channel) next = "通知被阻止，请检查系统设置";
-        else if (trigger == null) next = "计算中…";
-        else if (trigger <= System.currentTimeMillis()) next = "暂无待提醒课程";
-        else next = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault())
-                .format(new java.util.Date(trigger));
-        binding.reminderStatus.setText(getString(R.string.reminder_diagnostics,
-                allowed ? "已允许" : "已关闭",
-                Build.VERSION.SDK_INT < 26 ? "跟随系统通知" : channel ? "已开启" : "已关闭",
-                exact ? "可用" : "未授权，提醒可能延迟", next, java.util.TimeZone.getDefault().getID()));
-        binding.alarmSettings.setVisibility(exact ? View.GONE : View.VISIBLE);
-    }
-
-    private void openNotificationSettings() {
-        String pkg = requireContext().getPackageName();
-        Intent details = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
-        Intent intent = details;
-        if (Build.VERSION.SDK_INT >= 26) {
-            if (NotificationHelper.canPostNotifications(requireContext())) {
-                intent = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                        .putExtra(Settings.EXTRA_CHANNEL_ID, NotificationHelper.CHANNEL_ID);
-            } else intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-            intent.putExtra(Settings.EXTRA_APP_PACKAGE, pkg);
-        }
-        try {
-            startActivity(intent);
-        } catch (android.content.ActivityNotFoundException e) {
-            startActivity(details);
-        }
-    }
-
-    private void setupReminderSettings() {
-        viewModel.nextReminder().observe(getViewLifecycleOwner(), ignored -> updateReminderStatus());
-        binding.notificationSettings.setOnClickListener(v -> openNotificationSettings());
-        binding.alarmSettings.setOnClickListener(v -> requestExactAlarmPermissionIfNeeded());
-        binding.testNotification.setOnClickListener(v -> {
-            boolean sent = NotificationHelper.test(requireContext());
-            Toast.makeText(requireContext(), sent ? "已发送测试通知" : "请先在系统通知设置中开启通知和上课提醒渠道",
-                    Toast.LENGTH_LONG).show();
-            updateReminderStatus();
-        });
-        binding.switchReminder.setChecked(PreferenceUtils.isReminderEnabled(requireContext()));
-        binding.switchReminder.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            PreferenceUtils.setReminderEnabled(requireContext(), isChecked);
-            updateReminderStatus();
-            if (isChecked) {
-                if (Build.VERSION.SDK_INT >= 33 && !NotificationHelper.canPostNotifications(requireContext())) {
-                    notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS);
-                    return;
-                }
-                requestExactAlarmPermissionIfNeeded();
-                viewModel.rescheduleReminders();
-            } else {
-                viewModel.cancelReminders();
-            }
-        });
-
-        updateMinutesDisplay();
-        binding.btnMinutesMinus.setOnClickListener(v -> {
-            int current = PreferenceUtils.getReminderMinutes(requireContext());
-            if (current > 5) {
-                PreferenceUtils.setReminderMinutes(requireContext(), current - 5);
-                updateMinutesDisplay();
-                if (PreferenceUtils.isReminderEnabled(requireContext())) {
-                    viewModel.rescheduleReminders();
-                }
-            }
-        });
-        binding.btnMinutesPlus.setOnClickListener(v -> {
-            int current = PreferenceUtils.getReminderMinutes(requireContext());
-            if (current < 60) {
-                PreferenceUtils.setReminderMinutes(requireContext(), current + 5);
-                updateMinutesDisplay();
-                if (PreferenceUtils.isReminderEnabled(requireContext())) {
-                    viewModel.rescheduleReminders();
-                }
-            }
-        });
-    }
-
-    private void updateMinutesDisplay() {
-        int minutes = PreferenceUtils.getReminderMinutes(requireContext());
-        binding.tvMinutesDisplay.setText(getString(R.string.minutes_display, minutes));
-    }
-
-    private void requestExactAlarmPermissionIfNeeded() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-            || NotificationHelper.canScheduleExactAlarms(requireContext())) {
-            return;
-        }
-
-        Toast.makeText(requireContext(), R.string.exact_alarm_permission_hint, Toast.LENGTH_LONG).show();
-        Intent intent = new Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM);
-        intent.setData(Uri.parse("package:" + requireContext().getPackageName()));
-        try {
-            startActivity(intent);
-        } catch (android.content.ActivityNotFoundException unavailable) {
-            Toast.makeText(requireContext(), "请在系统设置中允许闹钟和提醒", Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private void bindOptions(RadioGroup group, String key) {
-        int option = PreferenceUtils.appearance(requireContext(), key);
-        group.check(group.getChildAt(option).getId());
-        group.setOnCheckedChangeListener((buttons, id) -> {
-            int index = buttons.indexOfChild(buttons.findViewById(id));
-            if (index < 0 || index == PreferenceUtils.appearance(requireContext(), key)) return;
-            PreferenceUtils.setAppearance(requireContext(), key, index);
-            if (PreferenceUtils.MODE.equals(key)) TimetableWidgetProvider.refreshAll(requireContext());
-            ((MainActivity) requireActivity()).applyAppearance();
-        });
-    }
-
-    private void setupThemeColorPicker() {
-        bindOptions(binding.themeMode, PreferenceUtils.MODE);
-        bindOptions(binding.themeBar, PreferenceUtils.BAR);
-        bindOptions(binding.themeGlass, PreferenceUtils.GLASS);
-        int selected = PreferenceUtils.getThemeColor(requireContext());
-        float density = getResources().getDisplayMetrics().density;
-        String[] names = getResources().getStringArray(R.array.theme_colors);
-        LinearLayout row = null;
-        int columns = 6;
-        for (int i = 0; i <= ColorUtils.PREDEFINED_COLORS.length; i++) {
-            if (i % columns == 0) {
-                row = new LinearLayout(requireContext());
-                row.setWeightSum(columns);
-                binding.themeColorPicker.addView(row, LinearLayout.LayoutParams.MATCH_PARENT,
-                        LinearLayout.LayoutParams.WRAP_CONTENT);
-            }
-            int color = i == 0 ? 0xFF1565C0 : ColorUtils.PREDEFINED_COLORS[i - 1];
-            TextView swatch = new TextView(requireContext());
-            swatch.setContentDescription(names[i]);
-            swatch.setGravity(android.view.Gravity.CENTER);
-            swatch.setTextSize(19);
-            swatch.setTextColor(androidx.core.graphics.ColorUtils.calculateLuminance(color) > .4
-                    ? android.graphics.Color.BLACK : android.graphics.Color.WHITE);
-            GradientDrawable circle = new GradientDrawable();
-            circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(color);
-            swatch.addOnLayoutChangeListener((view, l, t, r, b, oldL, oldT, oldR, oldB) -> {
-                int width = r - l, height = b - t;
-                if (width == oldR - oldL && height == oldB - oldT) return;
-                int size = Math.min(Math.round(34 * density), Math.min(width, height) - Math.round(6 * density));
-                int x = (width - size) / 2, y = (height - size) / 2;
-                view.setBackground(new android.graphics.drawable.InsetDrawable(circle, x, y, x, y));
-                view.setPadding(0, 0, 0, 0);
-            });
-            swatch.setFocusable(true);
-            swatch.setSelected(color == selected);
-            swatch.setText(color == selected ? "✓" : "");
-            swatch.setOnClickListener(v -> {
-                PreferenceUtils.setThemeColor(requireContext(), color);
-                for (int r = 0; r < binding.themeColorPicker.getChildCount(); r++) {
-                    LinearLayout line = (LinearLayout) binding.themeColorPicker.getChildAt(r);
-                    for (int c = 0; c < line.getChildCount(); c++) {
-                        TextView item = (TextView) line.getChildAt(c);
-                        item.setSelected(item == v);
-                        item.setText(item == v ? "✓" : "");
-                    }
-                }
-                ((MainActivity) requireActivity()).applyAppearance();
-            });
-            row.addView(swatch, new LinearLayout.LayoutParams(0, Math.round(48 * density), 1));
-        }
+        setupWeekModeToggle();
+        reminders.updateReminderStatus();
     }
 
     private void bindWidget(View row, View button, Period period) {
@@ -663,12 +365,14 @@ public class SettingsFragment extends Fragment {
         binding.switchOffWeek.setChecked(PreferenceUtils.showOffWeek(requireContext()));
         binding.switchOffWeek.setOnCheckedChangeListener((button, checked) ->
                 PreferenceUtils.setShowOffWeek(requireContext(), checked));
-        boolean isWeekend = PreferenceUtils.getWeekMode(requireContext()) == PreferenceUtils.WEEK_MODE_WEEKEND;
-        binding.switchWeekendMode.setChecked(isWeekend);
-        binding.switchWeekendMode.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            int mode = isChecked ? PreferenceUtils.WEEK_MODE_WEEKEND : PreferenceUtils.WEEK_MODE_NORMAL;
-            PreferenceUtils.setWeekMode(requireContext(), mode);
-            Toast.makeText(requireContext(), R.string.week_mode_saved, Toast.LENGTH_SHORT).show();
+        int mode = PreferenceUtils.getWeekMode(requireContext());
+        binding.weekModes.setOnCheckedChangeListener(null);
+        binding.weekModes.check(mode == PreferenceUtils.WEEK_MODE_NORMAL ? R.id.week_workdays
+                : mode == PreferenceUtils.WEEK_MODE_WEEKEND ? R.id.week_full : R.id.week_smart);
+        binding.weekModes.setOnCheckedChangeListener((group, id) -> {
+            if (id == View.NO_ID) return;
+            PreferenceUtils.setWeekMode(requireContext(), id == R.id.week_workdays ? PreferenceUtils.WEEK_MODE_NORMAL
+                    : id == R.id.week_full ? PreferenceUtils.WEEK_MODE_WEEKEND : PreferenceUtils.WEEK_MODE_SMART);
         });
     }
 
@@ -688,6 +392,9 @@ public class SettingsFragment extends Fragment {
     public void onDestroyView() {
         cancelWidgetFallback();
         super.onDestroyView();
+        theme.unbind();
+        reminders.unbind();
+        about.unbind();
         binding = null;
     }
 }

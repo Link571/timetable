@@ -15,7 +15,7 @@ import io.github.link571.timetable.data.dao.SemesterDao;
 import io.github.link571.timetable.data.model.Course;
 import io.github.link571.timetable.data.model.Semester;
 
-@Database(entities = {Course.class, Semester.class}, version = 2, exportSchema = true)
+@Database(entities = {Course.class, Semester.class}, version = 3, exportSchema = true)
 @TypeConverters({Converters.class})
 public abstract class AppDatabase extends RoomDatabase {
 
@@ -37,6 +37,25 @@ public abstract class AppDatabase extends RoomDatabase {
         }
     };
 
+    public static Migration migrateSchedules(Context context) {
+        return new Migration(2, 3) {
+            @Override public void migrate(SupportSQLiteDatabase db) {
+                db.execSQL("ALTER TABLE semester ADD COLUMN scheduleJson TEXT");
+                db.execSQL("ALTER TABLE semester ADD COLUMN specialDaysJson TEXT");
+                try (android.database.Cursor rows = db.query("SELECT id FROM semester")) {
+                    while (rows.moveToNext()) {
+                        int id = rows.getInt(0);
+                        String schedule = io.github.link571.timetable.util.PreferenceUtils.legacyProfile(context, id);
+                        String rules = new org.json.JSONObject(context.getSharedPreferences(
+                                "special_days_" + id, Context.MODE_PRIVATE).getAll()).toString();
+                        db.execSQL("UPDATE semester SET scheduleJson=?, specialDaysJson=? WHERE id=?",
+                                new Object[]{schedule, rules, id});
+                    }
+                }
+            }
+        };
+    }
+
     public static AppDatabase getInstance(Context context) {
         if (INSTANCE == null) {
             synchronized (AppDatabase.class) {
@@ -46,7 +65,7 @@ public abstract class AppDatabase extends RoomDatabase {
                         AppDatabase.class,
                         "timetable.db"
                     );
-                    INSTANCE = builder.addMigrations(MIGRATION_1_2).build();
+                    INSTANCE = builder.addMigrations(MIGRATION_1_2, migrateSchedules(context.getApplicationContext())).build();
                 }
             }
         }

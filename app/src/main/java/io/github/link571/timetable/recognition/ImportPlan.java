@@ -53,7 +53,7 @@ final class ImportPlan {
         return plan;
     }
 
-    void save(Context context, Semester target, List<Draft> drafts) {
+    int save(Context context, Semester target, List<Draft> drafts) {
         AppDatabase db=AppDatabase.getInstance(context);
         int oldId=target.getId();
         int[] counts=PreferenceUtils.getPeriodCounts(context);
@@ -72,6 +72,7 @@ final class ImportPlan {
             int targetId=oldId;
             if(oldId==0) {
                 target.setActive(true);
+                target.scheduleJson=PreferenceUtils.snapshot(counts,times);
                 targetId=(int)db.semesterDao().insert(target);
             } else db.semesterDao().activate(oldId);
             for(Course c:fresh.additions) {
@@ -80,7 +81,8 @@ final class ImportPlan {
             }
             return targetId;
         });
-        PreferenceUtils.selectSchedule(context,id,oldId==0?counts:null,oldId==0?times:null);
+        PreferenceUtils.cacheActive(context,db.semesterDao().getByIdSync(id));
         TimetableRepository.getInstance(context).refreshSchedule();
+        return id;
     }
 }

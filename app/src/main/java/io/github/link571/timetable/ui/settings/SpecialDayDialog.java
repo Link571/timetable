@@ -4,7 +4,6 @@ import io.github.link571.timetable.R;
 
 import android.app.DatePickerDialog;
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.widget.*;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import io.github.link571.timetable.data.model.Semester;
@@ -15,12 +14,14 @@ import java.util.*;
 
 final class SpecialDayDialog {
     private final Context context;
-    private final SharedPreferences prefs;
+    private final Map<String,Integer> rules;
+    private final int termId;
     private final Calendar min, max;
 
     SpecialDayDialog(Context context, Semester term) {
         this.context = context;
-        prefs = SpecialDays.prefs(context, term);
+        rules = SpecialDays.rules(term);
+        termId = term.getId();
         min = DateUtils.getDateForDay(term.getStartDate(),1,1);
         max = DateUtils.getDateForDay(term.getStartDate(),term.getTotalWeeks(),7);
     }
@@ -30,7 +31,7 @@ final class SpecialDayDialog {
     }
 
     void show() {
-        List<String> keys = new ArrayList<>(prefs.getAll().keySet());
+        List<String> keys = new ArrayList<>(rules.keySet());
         Collections.sort(keys);
         List<String> labels = new ArrayList<>();
         labels.add("＋  停课或连续放假");
@@ -39,7 +40,7 @@ final class SpecialDayDialog {
             String[] parts = key.split("-",3);
             String span = format(Integer.parseInt(parts[0]));
             if (!parts[0].equals(parts[1])) span += " 至 " + format(Integer.parseInt(parts[1]));
-            int from = prefs.getInt(key,0);
+            int from = rules.get(key);
             labels.add(parts[2] + " · " + span + (from == 0 ? " 停课" : " 按 " + format(from) + " 上课"));
         }
         new MaterialAlertDialogBuilder(context).setTitle("特殊日期安排")
@@ -47,14 +48,13 @@ final class SpecialDayDialog {
                     if (i < 2) add(i == 1);
                     else new MaterialAlertDialogBuilder(context).setTitle("删除安排并恢复原课表？")
                             .setMessage(labels.get(i))
-                            .setPositiveButton("删除",(a,b) -> apply(prefs.edit().remove(keys.get(i-2))))
+                            .setPositiveButton("删除",(a,b) -> { rules.remove(keys.get(i-2)); apply(); })
                             .setNegativeButton("返回",(a,b) -> show()).show();
                 }).setNegativeButton("关闭",null).show();
     }
 
-    private void apply(SharedPreferences.Editor editor) {
-        editor.apply();
-        TimetableRepository.getInstance(context).refreshSchedule();
+    private void apply() {
+        TimetableRepository.getInstance(context).saveSpecialDays(termId, new org.json.JSONObject(rules).toString());
         show();
     }
 
@@ -95,7 +95,7 @@ final class SpecialDayDialog {
                 return;
             }
             int last = makeup ? a : b;
-            for (String key : prefs.getAll().keySet()) {
+            for (String key : rules.keySet()) {
                 String[] parts = key.split("-",3);
                 if (Integer.parseInt(parts[0]) <= last && Integer.parseInt(parts[1]) >= a) {
                     note.setText("与已有安排重叠，请先删除原安排或选择其他日期。");
@@ -105,7 +105,8 @@ final class SpecialDayDialog {
             String title = name.getText().toString().trim();
             if (title.isEmpty()) title = makeup ? "补课" : "放假";
             dialog.dismiss();
-            apply(prefs.edit().putInt(a+"-"+last+"-"+title, makeup ? b : 0));
+            rules.put(a+"-"+last+"-"+title, makeup ? b : 0);
+            apply();
         });
     }
 

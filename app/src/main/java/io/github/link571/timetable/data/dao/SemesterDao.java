@@ -5,7 +5,6 @@ import androidx.room.Dao;
 import androidx.room.Insert;
 import androidx.room.OnConflictStrategy;
 import androidx.room.Query;
-import androidx.room.Update;
 
 import io.github.link571.timetable.data.model.Semester;
 import java.util.List;
@@ -28,8 +27,18 @@ public interface SemesterDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     long insert(Semester semester);
 
-    @Update
-    void update(Semester semester);
+    @Query("UPDATE semester SET name=:name, startDate=:start, totalWeeks=:weeks, currentWeek=:week WHERE id=:id")
+    void updateDetails(int id, String name, long start, int weeks, int week);
+
+    default void update(Semester term) {
+        updateDetails(term.getId(), term.getName(), term.getStartDate(), term.getTotalWeeks(), term.getCurrentWeek());
+    }
+
+    @Query("UPDATE semester SET scheduleJson=:json WHERE id=:id")
+    int updateSchedule(int id, String json);
+
+    @Query("UPDATE semester SET specialDaysJson=:json WHERE id=:id")
+    int updateSpecialDays(int id, String json);
 
     @Query("UPDATE semester SET isActive = 0")
     void deactivateAll();

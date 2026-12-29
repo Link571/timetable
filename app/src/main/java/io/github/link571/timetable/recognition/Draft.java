@@ -77,9 +77,9 @@ final class Draft {
     String problem(int total, int periods) {
         if (name.trim().isEmpty()) return "缺少课程名称";
         if (room.trim().isEmpty()) return "请填写教室或上课地点";
-        if (day < 1 || day > 7) return "星期应为 1–7";
-        if (duration > 4) return "连课超过 4 节，请拆分";
-        if (!ScheduleRules.validSpan(start, duration, periods)) return "节次应在 1–" + periods + " 节内";
+        if (!ScheduleRules.validDay(day)) return "星期应为 1–7";
+        if (duration > ScheduleRules.MAX_DURATION) return "连课超过 4 节，请拆分";
+        if (!ScheduleRules.validSlot(day, start, duration, periods)) return "节次应在 1–" + periods + " 节内";
         if (weeks.isEmpty()) return "需要指定周次";
         if (!ScheduleRules.validWeeks(parseWeeks(weeks, total), total)) return "请检查周次（1–" + total + " 周）";
         return "";

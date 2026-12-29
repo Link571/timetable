@@ -42,6 +42,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
     private int[] counts;
     private String[] times;
     private int pending = -1;
+    private int termId;
     private int editingIndex;
     private boolean editingStart;
     private AlertDialog conflictDialog;
@@ -59,6 +60,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
         super.onSaveInstanceState(out);
         out.putIntArray("counts", counts);
         out.putStringArray("times", times);
+        out.putInt("termId", termId);
         out.putInt("pending", pending);
         out.putInt("editingIndex", editingIndex);
         out.putBoolean("editingStart", editingStart);
@@ -75,6 +77,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
         Context context = requireContext();
 
+        termId = savedInstanceState == null ? PreferenceUtils.activeScheduleId() : savedInstanceState.getInt("termId");
         Bundle initial = savedInstanceState == null ? getArguments() : savedInstanceState;
         counts = initial == null ? PreferenceUtils.getPeriodCounts(context) : initial.getIntArray("counts").clone();
         times = initial == null ? PreferenceUtils.getPeriodTimes(context) : initial.getStringArray("times").clone();
@@ -146,7 +149,7 @@ public class CourseTimeSettingsDialog extends DialogFragment {
     }
 
     private void saveActive() {
-        PreferenceUtils.saveSchedule(requireContext(), counts, times);
+        PreferenceUtils.saveSchedule(requireContext(), termId, counts, times);
         dismiss();
     }
 

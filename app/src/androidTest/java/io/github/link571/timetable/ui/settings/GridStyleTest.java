@@ -34,7 +34,7 @@ public class GridStyleTest {
             assertNotNull(android.graphics.BitmapFactory.decodeFile(app.getFileStreamPath("grid-background.jpg").getPath()));
         } finally {
             image.delete();
-            prefs.edit().clear().apply();
+            assertTrue(prefs.edit().clear().commit());
             app.deleteFile("grid-background.jpg");
         }
     }

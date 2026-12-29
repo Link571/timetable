@@ -66,7 +66,11 @@ public class TimetableRepository {
 
     @androidx.annotation.MainThread
     public LiveData<Semester> getActiveSemester() {
-        if (activeTerm == null || !activeTerm.hasActiveObservers()) activeTerm = semesterDao.getActiveSemester();
+        if (activeTerm == null || !activeTerm.hasActiveObservers()) activeTerm =
+                androidx.lifecycle.Transformations.map(semesterDao.getActiveSemester(), term -> {
+                    PreferenceUtils.cacheActive(appContext, term);
+                    return term;
+                });
         return activeTerm;
     }
 
@@ -83,8 +87,8 @@ public class TimetableRepository {
             db.runInTransaction(() -> {
                 semesterDao.deactivateAll();
                 semester.setActive(true);
-                int id = (int) semesterDao.insert(semester);
-                PreferenceUtils.selectSchedule(appContext, id, counts, times);
+                semester.scheduleJson = PreferenceUtils.snapshot(counts, times);
+                semesterDao.insert(semester);
             });
             afterScheduleAffectingChange();
         });
@@ -95,7 +99,6 @@ public class TimetableRepository {
             db.runInTransaction(() -> {
                 semesterDao.deactivateAll();
                 semesterDao.activate(semesterId);
-                PreferenceUtils.selectSchedule(appContext, semesterId, null, null);
             });
             afterScheduleAffectingChange();
         });
@@ -126,8 +129,6 @@ public class TimetableRepository {
                 }
             });
             afterScheduleAffectingChange();
-            PreferenceUtils.forgetSchedule(appContext, semesterId);
-            io.github.link571.timetable.util.SpecialDays.forget(appContext, semesterId);
         });
     }
 
@@ -240,6 +241,18 @@ public class TimetableRepository {
         rescheduleReminders();
     }
 
+    public void saveSchedule(int id, String json) {
+        executor.execute(() -> {
+            if (semesterDao.updateSchedule(id, json) == 1) afterScheduleAffectingChange();
+        });
+    }
+
+    public void saveSpecialDays(int id, String json) {
+        executor.execute(() -> {
+            if (semesterDao.updateSpecialDays(id, json) == 1) afterScheduleAffectingChange();
+        });
+    }
+
     public void refreshSchedule() {
         executor.execute(this::afterScheduleAffectingChange);
     }
@@ -253,13 +266,16 @@ public class TimetableRepository {
         handleAlarm(0L);
     }
 
+    // Temporary expansion is scoped to one semester and never changes the saved display preference.
+
+
     private final androidx.lifecycle.MutableLiveData<Long> nextTrigger = new androidx.lifecycle.MutableLiveData<>();
 
     public LiveData<Long> nextReminder() { return nextTrigger; }
 
     public void handleAlarm(long firedAt) {
         Semester semester = semesterDao.getActiveSemesterSync();
-        PreferenceUtils.selectSchedule(appContext, semester == null ? 0 : semester.getId(), null, null);
+        PreferenceUtils.cacheActive(appContext, semester);
         List<Course> courses = semester == null ? java.util.Collections.emptyList()
                 : courseDao.getCoursesBySemesterSync(semester.getId());
         nextTrigger.postValue(NotificationHelper.scheduleNext(appContext, semester, courses, firedAt));

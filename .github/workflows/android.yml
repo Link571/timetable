@@ -4,37 +4,139 @@ on:
   push:
     branches: [master]
   pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      candidate_tag:
+        description: '检查预发布 APK 时填写正式版本标签（如 v2.3.4），留空仅运行常规 CI'
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 jobs:
   android:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-
       - uses: gradle/actions/setup-gradle@v5
+      - name: Install Android SDK
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"'
 
-      - name: Ensure Android SDK Platform 35 is available
+      - name: Build Debug and Release, test both variants and run Lint
         run: |
-          if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ]]; then
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35"
+          ./gradlew --continue :app:assembleDebug :app:assembleRelease \
+            :app:testDebugUnitTest :app:testReleaseUnitTest :app:lintDebug
+
+      - name: Check exported Room schemas
+        run: |
+          if [[ -n "$(git status --porcelain -- app/schemas)" ]]; then
+            echo "::error::Room schema changed. Commit the exported schema with its migration."
+            git status --short -- app/schemas
+            exit 1
           fi
 
-      - name: Run unit tests
-        run: ./gradlew :app:testDebugUnitTest
+      - name: Release APK size
+        if: always()
+        run: python3 .github/ci/apk.py app/build/outputs/apk/release/app-release-unsigned.apk
 
-      - name: Build debug APK
-        run: ./gradlew :app:assembleDebug
+      - name: Debug test summary
+        if: always()
+        run: python3 .github/ci/report_tests.py app/build/test-results/testDebugUnitTest
 
-      - name: Run Android Lint
-        run: ./gradlew :app:lintDebug
+      - name: Release test summary
+        if: always()
+        run: python3 .github/ci/report_tests.py app/build/test-results/testReleaseUnitTest
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: build-reports
+          retention-days: 7
+          path: |
+            app/build/reports/
+            app/build/test-results/
+
+  emulator:
+    if: github.event_name != 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Prepare Android 35 emulator
+        run: |
+          sudo chown "$USER" /dev/kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-35;google_apis;x86_64"
+          "$sdk/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "$image"
+          echo no | "$sdk/avdmanager" create avd -n timetable -k "$image" -d pixel_6
+
+      - name: Run Android tests including Room migrations
+        run: bash .github/ci/emulator.sh
+
+      - name: Device test and migration summary
+        if: always()
+        run: |
+          python3 .github/ci/report_tests.py app/build/outputs/androidTest-results/connected \
+            --require 'io.github.link571.timetable.repository.ScheduleMigrationTest#upgradesV2WithoutMixingTermsOrOverwritingRulesOnEdit'
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: emulator-reports
+          retention-days: 7
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+            *.log
+
+  signature:
+    name: Verify signed candidate APK
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.candidate_tag != '') ||
+      (github.event_name == 'release' && github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Download the sole APK of the candidate release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.candidate_tag || github.event.release.tag_name }}
+        run: |
+          [[ "$GITHUB_EVENT_NAME" == release || "$GITHUB_REF" == refs/heads/master ]]
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          asset=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" |
+            jq -er '[.assets[] | select(.name | ascii_downcase | endswith(".apk"))] |
+              if length == 1 then .[0].id else error("Expected exactly one APK") end')
+          [[ "$asset" =~ ^[0-9]+$ ]]
+          gh api -H "Accept: application/octet-stream" "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > candidate.apk
+      - name: Verify package, version and signer
+        env:
+          TAG: ${{ inputs.candidate_tag || github.event.release.tag_name }}
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0"
+          python3 .github/ci/apk.py candidate.apk --verify-tag "$TAG"

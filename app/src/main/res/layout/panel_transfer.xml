@@ -54,6 +54,10 @@
             <ImageView android:layout_width="18dp" android:layout_height="18dp"
                 android:importantForAccessibility="no" android:src="@drawable/ic_pref_next" />
         </LinearLayout>
+        <View style="@style/PreferenceDivider" />
+        <TextView android:id="@+id/action_backup" style="@style/SemesterAction"
+            android:text="@string/backup_all" android:gravity="center_vertical"
+            android:textSize="16sp" android:textColor="?attr/colorPrimary" />
     </LinearLayout>
     <TextView style="@style/SemesterHint" android:layout_marginTop="14dp"
         android:layout_marginStart="12dp" android:layout_marginEnd="12dp" android:text="@string/transfer_note" />

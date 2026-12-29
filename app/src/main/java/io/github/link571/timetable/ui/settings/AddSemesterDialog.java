@@ -31,7 +31,7 @@ public class AddSemesterDialog extends SemesterDialog {
         edit(owner, null);
     }
 
-    static void edit(Fragment owner, @Nullable Semester term) {
+    public static void edit(Fragment owner, @Nullable Semester term) {
         if (owner.getChildFragmentManager().findFragmentByTag(TAG) != null) return;
         AddSemesterDialog form = new AddSemesterDialog();
         Bundle args = new Bundle();

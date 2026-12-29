@@ -62,6 +62,27 @@ public class ScheduleSafetyTest {
         } finally { TimeZone.setDefault(original); }
     }
 
+    @Test public void delayedAlarmCatchesPendingClassesOnlyOnce() {
+        Semester term = new Semester();
+        term.setStartDate(DateUtils.parseMonday("2026-09-07"));
+        term.setTotalWeeks(1);
+        List<Course> rows = Arrays.asList(slot(1,1,1,1),slot(2,2,1,1),slot(3,2,1,1),slot(4,3,1,1));
+        String[] times = {"08:00-08:45","08:55-09:40","09:50-10:35"};
+        long base = term.getStartDate(), first = base + 465 * 60000L;
+        long late = base + 522 * 60000L, third = base + 575 * 60000L;
+        SpecialDays rules = new SpecialDays(term, Collections.emptyMap());
+        Set<Long> sent = new HashSet<>();
+        assertEquals(first,ReminderPlan.next(term,rows,rules,times,15,first-1,first,(c,k)->fail()));
+        assertEquals(third,ReminderPlan.next(term,rows,rules,times,15,late,0,(c,k)->fail()));
+        assertEquals(third,ReminderPlan.next(term,rows,rules,times,15,late,first,sent::contains,
+                (c,k)->assertTrue(sent.add(k))));
+        assertEquals(new HashSet<>(Arrays.asList(ScheduleRules.occurrenceId(20260907,2),
+                ScheduleRules.occurrenceId(20260907,3))),sent);
+        assertEquals(third,ReminderPlan.next(term,rows,rules,times,15,late,first,sent::contains,(c,k)->fail()));
+        SpecialDays cancelled = new SpecialDays(term,Collections.singletonMap("20260907-20260907",0));
+        assertEquals(0,ReminderPlan.next(term,rows,cancelled,times,15,late,first,(c,k)->fail()));
+    }
+
     @Test public void simultaneousRemindersAtPreviousDayAndMakeup() {
         Semester s = new Semester();
         s.setStartDate(DateUtils.parseMonday("2026-09-07"));
