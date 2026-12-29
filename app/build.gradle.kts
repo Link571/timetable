@@ -43,6 +43,18 @@ android {
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/projectLicense"))
     sourceSets.getByName("androidTest").assets.srcDir("../docs/screenshots")
 
+    // Opt in only for distribution builds so normal Run and device tests keep a single APK.
+    if (providers.gradleProperty("splitApks").orNull == "true") {
+        splits {
+            abi {
+                isEnable = true
+                reset()
+                include("arm64-v8a")
+                isUniversalApk = true
+            }
+        }
+    }
+
     buildTypes {
         debug {
             if (providers.gradleProperty("previewApp").isPresent) {
