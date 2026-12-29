@@ -82,11 +82,22 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
       - name: Prepare Android 35 emulator
         run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           sudo chown "$USER" /dev/kvm
           sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
           image="system-images;android-35;google_apis;x86_64"
           "$sdk/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools" "emulator" "$image"
-          echo no | "$sdk/avdmanager" create avd -n timetable -k "$image" -d pixel_6
+          mkdir -p "$ANDROID_AVD_HOME"
+          device="$ANDROID_AVD_HOME/timetable.avd"
+          "$sdk/avdmanager" create avd -n timetable -k "$image" -d pixel_6 -p "$device" <<< no
+          test -s "$device/config.ini"
+          # Keep the emulator index next to the device even when avdmanager writes it elsewhere.
+          if [[ ! -s "$ANDROID_AVD_HOME/timetable.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$device" > "$ANDROID_AVD_HOME/timetable.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | tee avds.log
+          grep -Fxq timetable avds.log
 
       - name: Run Android tests including Room migrations
         run: bash .github/ci/emulator.sh
