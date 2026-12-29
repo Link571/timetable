@@ -41,7 +41,6 @@ android {
     }
 
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/projectDocuments"))
-    sourceSets.getByName("androidTest").assets.srcDir("../docs/screenshots")
 
     // Opt in only for distribution builds so normal Run and device tests keep a single APK.
     if (providers.gradleProperty("splitApks").orNull == "true") {

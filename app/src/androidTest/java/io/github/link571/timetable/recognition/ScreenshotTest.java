@@ -28,6 +28,7 @@ public class ScreenshotTest {
     }
 
     @Test public void offlineRecognition() throws Exception {
+        // Fixed 11-course screenshots in androidTest/assets, independent of README updates.
         for (String file: new String[]{"week.png","night.png"}) {
             Bitmap bitmap;
             try (java.io.InputStream in = InstrumentationRegistry.getInstrumentation().getContext().getAssets().open(file)) {

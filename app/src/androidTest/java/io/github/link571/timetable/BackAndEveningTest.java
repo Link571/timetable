@@ -14,7 +14,8 @@ import io.github.link571.timetable.util.PreferenceUtils;
 import org.junit.*;
 import static androidx.test.espresso.Espresso.*;
 import static androidx.test.espresso.action.ViewActions.click;
-import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
+import static io.github.link571.timetable.FirstRunNavigationTest.clickAfterLayout;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.junit.Assert.*;
@@ -74,9 +75,13 @@ public class BackAndEveningTest {
     @Test public void privacyPolicyOpensOfflineAndReturnsToAbout() {
         try (var scenario = launch()) {
             onView(withId(R.id.navigation_notifications)).perform(click());
-            onView(withId(R.id.menu_about)).perform(scrollTo(), click());
-            onView(withId(R.id.open_privacy)).perform(scrollTo(), click());
-            onView(withId(android.R.id.message)).check((view, error) -> {
+            scenario.onActivity(a -> {
+                ScrollView menu = a.findViewById(R.id.menu_scroll);
+                menu.scrollTo(0, menu.getChildAt(0).getHeight());
+            });
+            clickAfterLayout(scenario, R.id.menu_about);
+            clickAfterLayout(scenario, R.id.open_privacy);
+            onView(withId(android.R.id.message)).inRoot(isDialog()).check((view, error) -> {
                 if (error != null) throw error;
                 CharSequence text = ((android.widget.TextView) view).getText();
                 assertTrue(text.toString().contains("本机保存的数据"));
@@ -88,8 +93,8 @@ public class BackAndEveningTest {
             });
             onView(withId(android.R.id.button1)).perform(click());
             onView(withId(R.id.open_privacy)).check(matches(isDisplayed()));
-            onView(withId(R.id.open_license)).perform(scrollTo(), click());
-            onView(withId(android.R.id.message)).check(matches(withText(
+            clickAfterLayout(scenario, R.id.open_license);
+            onView(withId(android.R.id.message)).inRoot(isDialog()).check(matches(withText(
                     org.hamcrest.Matchers.containsString("MIT License"))));
             pressBack();
             onView(withId(R.id.open_license)).check(matches(isDisplayed()));

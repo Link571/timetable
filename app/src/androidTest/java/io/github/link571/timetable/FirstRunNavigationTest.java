@@ -512,7 +512,7 @@ public class FirstRunNavigationTest {
     }
 
     // A newly visible settings panel can still have zero-sized controls on a busy runner.
-    private static void clickAfterLayout(ActivityScenario<MainActivity> scenario, int id) {
+    static void clickAfterLayout(ActivityScenario<MainActivity> scenario, int id) {
         var ready = new java.util.concurrent.atomic.AtomicBoolean();
         await(() -> {
             scenario.onActivity(activity -> {
