@@ -511,6 +511,20 @@ public class FirstRunNavigationTest {
         }
     }
 
+    // A newly visible settings panel can still have zero-sized controls on a busy runner.
+    private static void clickAfterLayout(ActivityScenario<MainActivity> scenario, int id) {
+        var ready = new java.util.concurrent.atomic.AtomicBoolean();
+        await(() -> {
+            scenario.onActivity(activity -> {
+                android.view.View view = activity.findViewById(id);
+                ready.set(view != null && view.isLaidOut() && !view.isLayoutRequested()
+                        && isDisplayingAtLeast(90).matches(view));
+            });
+            return ready.get();
+        });
+        onView(withId(id)).perform(click());
+    }
+
     @Test public void semesterDateAndTransferWithoutExistingTerm() {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
         assumeTrue(AppDatabase.getInstance(context).semesterDao().getAllSemestersSync().isEmpty());
@@ -521,10 +535,10 @@ public class FirstRunNavigationTest {
             onView(withId(R.id.action_copy)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
             onView(withId(R.id.action_export)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
             if (!context.getResources().getBoolean(R.bool.settings_two_pane)) {
-                onView(withId(R.id.settings_back)).perform(click());
+                clickAfterLayout(scenario, R.id.settings_back);
             }
-            onView(withId(R.id.menu_semester)).perform(click());
-            onView(withId(R.id.btn_add_semester)).perform(click());
+            clickAfterLayout(scenario, R.id.menu_semester);
+            clickAfterLayout(scenario, R.id.btn_add_semester);
             onView(withId(R.id.name)).perform(replaceText("Draft"), closeSoftKeyboard());
             onView(withId(R.id.date)).perform(click());
             onView(withId(R.id.this_week)).perform(click());
