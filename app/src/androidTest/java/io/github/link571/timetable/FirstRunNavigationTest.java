@@ -530,13 +530,20 @@ public class FirstRunNavigationTest {
         assumeTrue(AppDatabase.getInstance(context).semesterDao().getAllSemestersSync().isEmpty());
         try (ActivityScenario<MainActivity> scenario = launchEditorHost()) {
             onView(withId(R.id.navigation_notifications)).perform(click());
-            onView(withId(R.id.menu_transfer)).perform(click());
+            // The floating navigation bar overlaps the last entries on shorter screens.
+            scenario.onActivity(a -> {
+                android.widget.ScrollView menu = a.findViewById(R.id.menu_scroll);
+                menu.scrollTo(0, menu.getChildAt(0).getHeight());
+            });
+            clickAfterLayout(scenario, R.id.menu_transfer);
+            onView(withId(R.id.panel_transfer)).check(matches(isDisplayed()));
             onView(withId(R.id.action_import)).check(matches(isEnabled()));
             onView(withId(R.id.action_copy)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
             onView(withId(R.id.action_export)).check(matches(org.hamcrest.Matchers.not(isEnabled())));
             if (!context.getResources().getBoolean(R.bool.settings_two_pane)) {
                 clickAfterLayout(scenario, R.id.settings_back);
             }
+            scenario.onActivity(a -> a.findViewById(R.id.menu_scroll).scrollTo(0, 0));
             clickAfterLayout(scenario, R.id.menu_semester);
             clickAfterLayout(scenario, R.id.btn_add_semester);
             onView(withId(R.id.name)).perform(replaceText("Draft"), closeSoftKeyboard());
