@@ -14,6 +14,7 @@ import io.github.link571.timetable.util.PreferenceUtils;
 import org.junit.*;
 import static androidx.test.espresso.Espresso.*;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
 import static org.junit.Assert.*;
@@ -67,6 +68,31 @@ public class BackAndEveningTest {
             }
             pressBack();
             onView(withId(R.id.navigation_home)).check(matches(isSelected()));
+        }
+    }
+
+    @Test public void privacyPolicyOpensOfflineAndReturnsToAbout() {
+        try (var scenario = launch()) {
+            onView(withId(R.id.navigation_notifications)).perform(click());
+            onView(withId(R.id.menu_about)).perform(scrollTo(), click());
+            onView(withId(R.id.open_privacy)).perform(scrollTo(), click());
+            onView(withId(android.R.id.message)).check((view, error) -> {
+                if (error != null) throw error;
+                CharSequence text = ((android.widget.TextView) view).getText();
+                assertTrue(text.toString().contains("本机保存的数据"));
+                assertTrue(text.toString().contains("私人背景图片"));
+                assertTrue(text.toString().contains("删除数据"));
+                assertFalse(text.toString().contains("| ---"));
+                assertFalse(text.toString().contains("]("));
+                assertTrue(((android.widget.TextView) view).getUrls().length > 0);
+            });
+            onView(withId(android.R.id.button1)).perform(click());
+            onView(withId(R.id.open_privacy)).check(matches(isDisplayed()));
+            onView(withId(R.id.open_license)).perform(scrollTo(), click());
+            onView(withId(android.R.id.message)).check(matches(withText(
+                    org.hamcrest.Matchers.containsString("MIT License"))));
+            pressBack();
+            onView(withId(R.id.open_license)).check(matches(isDisplayed()));
         }
     }
 

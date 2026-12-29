@@ -373,6 +373,11 @@
                     android:text="@string/open_source_license" />
                 <View style="@style/PreferenceDivider" android:layout_marginStart="0dp"
                     android:layout_marginEnd="0dp" />
+                <TextView android:id="@+id/open_privacy" style="@style/PreferenceEntry"
+                    android:paddingStart="0dp" android:paddingEnd="0dp"
+                    android:text="@string/privacy_policy" />
+                <View style="@style/PreferenceDivider" android:layout_marginStart="0dp"
+                    android:layout_marginEnd="0dp" />
                 <TextView android:id="@+id/check_updates" style="@style/PreferenceEntry"
                     android:paddingStart="0dp" android:paddingEnd="0dp"
                     android:text="@string/check_updates" />

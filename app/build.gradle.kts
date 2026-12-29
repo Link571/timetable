@@ -2,9 +2,9 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-val packageProjectLicense by tasks.registering(Sync::class) {
-    from(rootProject.file("LICENSE"))
-    into(layout.buildDirectory.dir("generated/projectLicense"))
+val packageProjectDocuments by tasks.registering(Sync::class) {
+    from(rootProject.file("LICENSE"), rootProject.file("PRIVACY.md"))
+    into(layout.buildDirectory.dir("generated/projectDocuments"))
 }
 
 val exampleArchive by tasks.registering(Sync::class) {
@@ -16,7 +16,7 @@ val exampleArchive by tasks.registering(Sync::class) {
 }
 
 tasks.named("preBuild") {
-    dependsOn(packageProjectLicense, exampleArchive)
+    dependsOn(packageProjectDocuments, exampleArchive)
 }
 
 android {
@@ -29,8 +29,8 @@ android {
         applicationId = "io.github.link571.timetable"
         minSdk = 24
         targetSdk = 35
-        versionCode = 12
-        versionName = "v2.4.0"
+        versionCode = 13
+        versionName = "v2.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {
@@ -40,7 +40,7 @@ android {
         }
     }
 
-    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/projectLicense"))
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/projectDocuments"))
     sourceSets.getByName("androidTest").assets.srcDir("../docs/screenshots")
 
     // Opt in only for distribution builds so normal Run and device tests keep a single APK.

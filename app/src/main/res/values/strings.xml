@@ -48,6 +48,8 @@
 
 
     <string name="open_source_license">开源协议</string>
+    <string name="privacy_policy">隐私策略</string>
+    <string name="privacy_unavailable">无法读取隐私策略</string>
     <string name="license_close">关闭</string>
     <string name="license_unavailable">无法读取开源协议</string>
     <string name="about_title">关于</string>
