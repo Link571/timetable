@@ -42,25 +42,38 @@ public class NotificationHelper {
                                     long firedAt) {
         AlarmManager manager = context.getSystemService(AlarmManager.class);
         if (manager == null) return 0;
+        android.content.SharedPreferences receipts = context.getSharedPreferences("reminder_receipts", Context.MODE_PRIVATE);
+        long planned = receipts.getLong("planned", firedAt);
+        // A broadcast already queued before a schedule change must not consume the new alarm.
+        if (firedAt > 0 && firedAt != planned) return planned;
         Intent intent = new Intent(context, CourseReminderReceiver.class).setAction("timetable.NEXT");
         PendingIntent old = PendingIntent.getBroadcast(context, 0, intent,
                 PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE);
         if (old != null) manager.cancel(old);
-        if (semester == null || !PreferenceUtils.isReminderEnabled(context)) return 0;
-        // All scheduling runs on serial diskIO. Keep today's and tomorrow's receipts
-        // (a reminder can fire before midnight) across restarts and permission changes.
-        android.content.SharedPreferences receipts = context.getSharedPreferences("reminder_receipts", Context.MODE_PRIVATE);
+        long now = System.currentTimeMillis();
+        SpecialDays days = semester == null ? null : SpecialDays.load(context, semester);
+        String[] times = semester == null ? new String[0] : PreferenceUtils.timesFor(context, semester);
         java.util.Set<String> previous = receipts.getStringSet("sent", java.util.Collections.emptySet());
-        java.util.Set<String> sent = new java.util.HashSet<>(previous);
-        int today = SpecialDays.key(java.util.Calendar.getInstance());
-        sent.removeIf(value -> (Long.parseLong(value) >>> 32) < today);
-        long next = ReminderPlan.next(semester, courses, SpecialDays.load(context, semester),
-                PreferenceUtils.timesFor(context, semester), PreferenceUtils.getReminderMinutes(context),
-                System.currentTimeMillis(), firedAt, key -> !sent.isEmpty() && sent.contains(Long.toString(key)),
-                (course, key) -> {
-                    if (showReminderNotification(context, course, key)) sent.add(Long.toString(key));
+        java.util.Set<String> sent = new java.util.HashSet<>();
+        java.util.Map<Long,String> valid = semester == null ? java.util.Collections.emptyMap()
+                : ReminderPlan.receipts(semester, courses, days, times, now);
+        NotificationManager notifications = context.getSystemService(NotificationManager.class);
+        for (String receipt : previous) {
+            int split = receipt.indexOf(':');
+            long key = Long.parseLong(split < 0 ? receipt : receipt.substring(0, split));
+            String current = valid.get(key);
+            // Adopt v2.4.1 receipts once without repeating an already delivered reminder.
+            if (current != null && (split < 0 || current.equals(receipt))) sent.add(current);
+            else if (notifications != null) notifications.cancel("lesson:" + key, 1);
+        }
+        long next = semester == null || !PreferenceUtils.isReminderEnabled(context) ? 0 :
+                ReminderPlan.next(semester, courses, days, times, PreferenceUtils.getReminderMinutes(context),
+                now, firedAt, key -> sent.contains(valid.get(key)), (course, key) -> {
+                    String receipt = valid.get(key);
+                    if (receipt != null && showReminderNotification(context, course, key)) sent.add(receipt);
                 });
-        if (!sent.equals(previous) && !receipts.edit().putStringSet("sent", sent).commit())
+        if ((!sent.equals(previous) || next != receipts.getLong("planned", -1))
+                && !receipts.edit().putStringSet("sent", sent).putLong("planned",next).commit())
             Log.w(TAG, "Could not persist notification receipts");
         if (next == 0) return 0;
         intent.putExtra("trigger", next);

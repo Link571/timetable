@@ -40,6 +40,7 @@ public class AddSemesterDialog extends SemesterDialog {
             args.putString("name", term.getName());
             args.putLong("date", term.getStartDate());
             args.putInt("weeks", term.getTotalWeeks());
+            args.putString("special", term.specialDaysJson);
             args.putBoolean("active", term.isActive());
         }
         form.setArguments(args);
@@ -120,9 +121,15 @@ public class AddSemesterDialog extends SemesterDialog {
         Bundle args = requireArguments();
         term.setId(args.getInt("id"));
         term.setActive(args.getBoolean("active"));
-        if (weeks < args.getInt("weeks")) {
+        String warning = weeks < args.getInt("weeks") ? getString(R.string.semester_shorten, weeks) : "";
+        if (args.containsKey("id") && (weeks != args.getInt("weeks") || startDate != args.getLong("date"))) {
+            term.specialDaysJson = args.getString("special");
+            warning += io.github.link571.timetable.util.SpecialDays.warning(startDate, weeks,
+                    io.github.link571.timetable.util.SpecialDays.rules(term));
+        }
+        if (!warning.isEmpty()) {
             new MaterialAlertDialogBuilder(requireContext())
-                    .setMessage(getString(R.string.semester_shorten, weeks))
+                    .setMessage(warning.trim())
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.semester_continue, (d, w) -> persist(term)).show();
         } else persist(term);

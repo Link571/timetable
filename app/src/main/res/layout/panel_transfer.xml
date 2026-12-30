@@ -44,6 +44,17 @@
                 android:importantForAccessibility="no" android:src="@drawable/ic_pref_next" />
         </LinearLayout>
         <View style="@style/PreferenceDivider" />
+        <LinearLayout android:id="@+id/action_calendar" style="@style/SemesterAction">
+            <ImageView style="@style/SemesterIcon" android:contentDescription="@null" android:src="@drawable/ic_archive_export" />
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:orientation="vertical">
+                <TextView style="@style/CourseHeading" android:textSize="16sp" android:text="@string/transfer_calendar" />
+                <TextView android:id="@+id/action_calendar_info" style="@style/SemesterHint" android:text="@string/transfer_calendar_info" />
+            </LinearLayout>
+            <ImageView android:layout_width="18dp" android:layout_height="18dp"
+                android:importantForAccessibility="no" android:src="@drawable/ic_pref_next" />
+        </LinearLayout>
+        <View style="@style/PreferenceDivider" />
         <LinearLayout android:id="@+id/action_import" style="@style/SemesterAction">
             <ImageView style="@style/SemesterIcon" android:contentDescription="@null" android:src="@drawable/ic_archive_import" />
             <LinearLayout android:layout_width="0dp" android:layout_weight="1"

@@ -52,6 +52,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
     private int startPeriod;
     private int duration;
     private int selectedColor;
+    private boolean explicitColor;
     private String selectedPatternType = WeekPatternUtils.PRESET_ALL;
     private int occurrence;
     private boolean retainedPeriod, retainedWeeks;
@@ -154,10 +155,13 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
         binding.btnSave.setEnabled(false);
         executor.execute(() -> {
             Semester semester = repository.getActiveSemesterSync();
+            java.util.Map<List<String>,Integer> colors = new java.util.HashMap<>();
             int autoColor = selectedColor;
             if (existingCourse == null && semester != null) {
                 List<Course> courses = repository.getCoursesBySemesterSync(semester.getId());
                 autoColor = ColorUtils.autoAssignColor(courses);
+                for (Course row : courses) colors.putIfAbsent(ColorUtils.subjectKey(
+                        row.getName(),row.getTeacher()),row.getColor());
             }
             final int finalColor = autoColor;
 
@@ -166,7 +170,19 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
                 editingSemester = semester;
                 binding.btnSave.setEnabled(true);
                 if (existingCourse == null) {
-                    selectColor(finalColor);
+                    android.text.TextWatcher watch = new android.text.TextWatcher() {
+                        public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                        public void onTextChanged(CharSequence s, int start, int before, int count) {}
+                        public void afterTextChanged(android.text.Editable ignored) {
+                            if (explicitColor || binding == null) return;
+                            List<String> key=ColorUtils.subjectKey(binding.etName.getText().toString(),
+                                    binding.etTeacher.getText().toString());
+                            selectColor(colors.getOrDefault(key, finalColor));
+                        }
+                    };
+                    binding.etName.addTextChangedListener(watch);
+                    binding.etTeacher.addTextChangedListener(watch);
+                    watch.afterTextChanged(binding.etName.getText());
                 }
                 setupWeekChips(semester);
                 displaySlots();
@@ -284,7 +300,7 @@ public class CourseEditDialogFragment extends BottomSheetDialogFragment {
             dot.setBackground(drawable);
             dot.setElevation(2 * density);
 
-            dot.setOnClickListener(v -> selectColor(color));
+            dot.setOnClickListener(v -> { explicitColor = true; selectColor(color); });
             binding.colorPicker.addView(dot);
         }
     }

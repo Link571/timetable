@@ -13,7 +13,7 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public final class ScanModel extends AndroidViewModel {
-    enum Step { PICK, CROP, GRID, REVIEW, TARGET, CONFIRM, DONE }
+    enum Step { PICK, CROP, GRID, REVIEW, TARGET, DIFF, CONFIRM, DONE }
     Step step=Step.PICK;
     final MutableLiveData<String> status=new MutableLiveData<>("");
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -30,6 +30,9 @@ public final class ScanModel extends AndroidViewModel {
     boolean expandWeekends;
     Semester target;
     ImportPlan plan;
+    ImportReview review;
+    ImportBatch batch;
+    boolean update;
     int choice, weeks=18;
     String name="新学期";
     long monday=DateUtils.getNearestMonday(System.currentTimeMillis());
@@ -59,7 +62,8 @@ public final class ScanModel extends AndroidViewModel {
                 main.post(()->{
                     if(token!=generation) return;
                     saving=false;
-                    message=ex instanceof IllegalArgumentException && step==Step.TARGET ? ex.getMessage() :
+                    message=ex instanceof IllegalArgumentException && (step==Step.TARGET || step==Step.DIFF || step==Step.CONFIRM || step==Step.DONE) ? ex.getMessage() :
+                            step==Step.DONE ? "撤销失败，请重试" :
                             step==Step.CONFIRM ? "导入失败，请返回核对学期和课程后重试" :
                             step==Step.TARGET || step==Step.REVIEW ? "读取学期失败，请重试" :
                             "无法处理图片，请换用清晰的课表截图";
@@ -147,7 +151,7 @@ public final class ScanModel extends AndroidViewModel {
     void targets() {
         run(AppExecutors.getInstance().diskIO(),"正在读取学期",()->{
             List<Semester> items=db().semesterDao().getAllSemestersSync();
-            return ()->{semesters=items; choice=0; go(Step.TARGET);};
+            return ()->{semesters=items; choice=0; update=false; expandWeekends=false; go(Step.TARGET);};
         });
     }
 
@@ -160,22 +164,43 @@ public final class ScanModel extends AndroidViewModel {
         } else target=semesters.get(choice-1);
         Semester selected=target;
         List<Draft> selection=new ArrayList<>(drafts);
+        boolean compare = choice!=0 && update;
         run(AppExecutors.getInstance().diskIO(),"正在检查重复和时间冲突",()->{
-            ImportPlan result=ImportPlan.prepare(selection,selected.getTotalWeeks(),
+            ImportReview result=new ImportReview(selection,selected.getTotalWeeks(),
                     PreferenceUtils.periodCountFor(getApplication(),selected.getId()),
-                    db().courseDao().getCoursesBySemesterSync(selected.getId()));
+                    db().courseDao().getCoursesBySemesterSync(selected.getId()), compare);
+            ImportPlan preview=compare ? null : result.plan();
+            return ()->{review=result; plan=preview; go(compare ? Step.DIFF : Step.CONFIRM);};
+        });
+    }
+
+    void previewChanges() {
+        run(worker,"正在核对改动后的时间冲突",()->{
+            ImportPlan result=review.plan();
             return ()->{plan=result; go(Step.CONFIRM);};
         });
     }
 
     void save() {
-        if(saving || plan.additions.isEmpty()) return;
+        if(saving || plan.changes()==0) return;
         saving=true;
         run(AppExecutors.getInstance().diskIO(),"正在保存课程",()->{
-            plan.save(getApplication(),target,drafts);
-            if (expandWeekends && io.github.link571.timetable.util.ScheduleRules.weekendCount(plan.additions) > 0)
+            ImportBatch saved=plan.save(getApplication(),target);
+            if (expandWeekends && PreferenceUtils.getWeekMode(getApplication())==PreferenceUtils.WEEK_MODE_NORMAL
+                    && ScheduleRules.weekendCount(plan.additions)+ScheduleRules.weekendCount(plan.updates)>0) {
                 PreferenceUtils.setWeekMode(getApplication(), PreferenceUtils.WEEK_MODE_SMART);
-            return ()->{saving=false; go(Step.DONE);};
+                saved.expanded=true;
+            }
+            return ()->{batch=saved; saving=false; go(Step.DONE);};
+        });
+    }
+
+    void undo() {
+        if (saving || batch==null) return;
+        saving=true;
+        run(AppExecutors.getInstance().diskIO(),"正在撤销本次导入",()->{
+            batch.undo(getApplication());
+            return ()->{batch=null; saving=false; message="已撤销本次导入"; go(Step.REVIEW);};
         });
     }
 

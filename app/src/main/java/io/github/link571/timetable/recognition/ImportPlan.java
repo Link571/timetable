@@ -27,62 +27,104 @@ final class ImportPlan {
         return io.github.link571.timetable.util.ScheduleRules.overlaps(a, b);
     }
 
+    final List<Course> updates = new ArrayList<>();
+    final List<Course> removals = new ArrayList<>();
+    final List<Course> baseline = new ArrayList<>();
+    private int periodCount;
+
+    int changes() { return additions.size()+updates.size()+removals.size(); }
+
+    String summary() {
+        return "新增 "+additions.size()+" 条 · 更新 "+updates.size()+" 条 · 移除 "+removals.size()+" 条";
+    }
+
     static ImportPlan prepare(List<Draft> rows, int weeks, int periods, List<Course> existing) {
-        ImportPlan plan=new ImportPlan();
-        List<Course> all=new ArrayList<>(existing);
-        for(Draft d:rows) {
-            if(!d.selected) continue;
-            String problem=d.problem(weeks,periods);
-            if(!problem.isEmpty()) throw new IllegalArgumentException(d.name+" · "+problem);
-            Course c=d.course(weeks);
-            if(all.stream().anyMatch(old->duplicate(c,old))) {
-                plan.duplicates++;
-                continue;
-            }
-            for(Course old:all) if(overlap(c,old)) {
-                if(plan.conflicts.size()>=200) throw new IllegalArgumentException("冲突过多，请减少选择或分批导入");
-                List<Integer> shared=new ArrayList<>(c.getWeekPattern());
-                shared.retainAll(old.getWeekPattern());
-                plan.conflicts.add(WeekPatternUtils.getDayName(d.day)+" 第"+Math.max(d.start,old.getStartPeriod())+
-                        "节 · "+WeekPatternUtils.formatForDisplay(shared,weeks)+"\n"+d.name+" / "+old.getName());
-            }
-            c.setColor(ColorUtils.autoAssignColor(all));
+        return new ImportReview(rows, weeks, periods, existing, false).plan();
+    }
+
+    static ImportPlan build(ImportReview review) {
+        ImportPlan plan = new ImportPlan();
+        plan.periodCount = review.periods;
+        plan.baseline.addAll(review.existing);
+        plan.duplicates = review.duplicates;
+        List<Course> all = new ArrayList<>();
+        for (Course row : review.existing) {
+            if (review.remove.contains(row)) plan.removals.add(row);
+            else if (!review.used(row)) all.add(row);
+        }
+        for (ImportReview.Change change : review.changes) {
+            if (change.skip || change.original == null) continue;
+            Course old = change.original, c = change.incoming.copy();
+            c.setId(old.getId());
+            c.setSemesterId(old.getSemesterId());
+            c.setNotes(old.getNotes());
+            c.setColor(old.getColor());
+            plan.check(c, all, review.weeks);
+            plan.updates.add(c);
             all.add(c);
+        }
+        for (ImportReview.Change change : review.changes) {
+            if (change.skip || change.original != null) continue;
+            Course c = change.incoming.copy();
+            plan.check(c, all, review.weeks);
+            c.setColor(ColorUtils.subjectColor(c, all));
             plan.additions.add(c);
+            all.add(c);
         }
         return plan;
     }
 
-    int save(Context context, Semester target, List<Draft> drafts) {
-        AppDatabase db=AppDatabase.getInstance(context);
-        int oldId=target.getId();
-        int[] counts=PreferenceUtils.getPeriodCounts(context);
-        String[] times=PreferenceUtils.getPeriodTimes(context);
-        int id=db.runInTransaction(()->{
-            if(oldId!=0) {
-                Semester actual=db.semesterDao().getByIdSync(oldId);
-                if(actual==null || actual.getTotalWeeks()!=target.getTotalWeeks()
-                        || actual.getStartDate()!=target.getStartDate()) throw new IllegalStateException();
-            }
-            ImportPlan fresh=prepare(drafts,target.getTotalWeeks(),PreferenceUtils.periodCountFor(context,oldId),
-                    db.courseDao().getCoursesBySemesterSync(oldId));
-            if(fresh.additions.isEmpty() || fresh.duplicates!=duplicates || !fresh.conflicts.equals(conflicts))
-                throw new IllegalStateException();
+    private void check(Course c, List<Course> all, int weeks) {
+        for (Course old : all) if (overlap(c,old)) {
+            if (conflicts.size()>=200) throw new IllegalArgumentException("冲突过多，请减少选择或分批导入");
+            List<Integer> shared = new ArrayList<>(c.getWeekPattern());
+            shared.retainAll(old.getWeekPattern());
+            conflicts.add(WeekPatternUtils.getDayName(c.getDayOfWeek())+" 第"+Math.max(c.getStartPeriod(),old.getStartPeriod())+
+                    "节 · "+WeekPatternUtils.formatForDisplay(shared,weeks)+"\n"+c.getName()+" / "+old.getName());
+        }
+    }
+
+    static boolean sameRows(List<Course> expected, List<Course> actual) {
+        if (expected.size()!=actual.size()) return false;
+        Map<Integer,Course> rows = new HashMap<>();
+        for (Course c : actual) rows.put(c.getId(), c);
+        for (Course c : expected) {
+            Course row = rows.get(c.getId());
+            if (row == null || !duplicate(c,row) || row.getColor()!=c.getColor()
+                    || row.getSemesterId()!=c.getSemesterId() || !Objects.equals(row.getNotes(),c.getNotes())) return false;
+        }
+        return true;
+    }
+
+    ImportBatch save(Context context, Semester target) {
+        AppDatabase db = AppDatabase.getInstance(context);
+        int oldId = target.getId();
+        ImportBatch batch = db.runInTransaction(() -> {
+            Semester actual = oldId==0 ? null : db.semesterDao().getByIdSync(oldId);
+            if (changes()==0 || (oldId!=0 && !ImportBatch.sameTerm(target,actual))
+                    || !sameRows(baseline, db.courseDao().getCoursesBySemesterSync(oldId))
+                    || periodCount!=PreferenceUtils.periodCountFor(context,oldId))
+                throw new IllegalArgumentException("课表或作息已变化，请返回重新核对");
+            Semester previous = db.semesterDao().getActiveSemesterSync();
             db.semesterDao().deactivateAll();
-            int targetId=oldId;
-            if(oldId==0) {
+            int id = oldId;
+            if (oldId==0) {
                 target.setActive(true);
-                target.scheduleJson=PreferenceUtils.snapshot(counts,times);
-                targetId=(int)db.semesterDao().insert(target);
+                target.scheduleJson=PreferenceUtils.snapshot(PreferenceUtils.getPeriodCounts(context),
+                        PreferenceUtils.getPeriodTimes(context));
+                id=(int)db.semesterDao().insert(target);
             } else db.semesterDao().activate(oldId);
-            for(Course c:fresh.additions) {
-                c.setSemesterId(targetId);
-                db.courseDao().insert(c);
+            for (Course c : removals) db.courseDao().delete(c);
+            for (Course c : updates) db.courseDao().update(c);
+            for (Course c : additions) {
+                Course copy = c.copy();
+                copy.setSemesterId(id);
+                db.courseDao().insert(copy);
             }
-            return targetId;
+            return new ImportBatch(db, id, oldId==0, previous, this);
         });
-        PreferenceUtils.cacheActive(context,db.semesterDao().getByIdSync(id));
+        PreferenceUtils.cacheActive(context,batch.term);
         TimetableRepository.getInstance(context).refreshSchedule();
-        return id;
+        return batch;
     }
 }

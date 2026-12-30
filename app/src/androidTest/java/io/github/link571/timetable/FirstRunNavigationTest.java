@@ -297,7 +297,8 @@ public class FirstRunNavigationTest {
             onView(withText("保存")).perform(click());
             assertTrue(style.getBoolean("hideRoom",false));
             onView(withId(R.id.navigation_home)).perform(click());
-            onView(withText(org.hamcrest.Matchers.containsString("停课"))).check(matches(isDisplayed()));
+            onView(org.hamcrest.Matchers.allOf(isDescendantOfA(withId(R.id.header_row)),
+                    withText(org.hamcrest.Matchers.containsString("停课")))).check(matches(isDisplayed()));
             onView(withId(R.id.navigation_notifications)).perform(click());
             onView(withId(R.id.menu_special)).perform(click());
             onView(withText(org.hamcrest.Matchers.startsWith("放假 ·"))).perform(click());

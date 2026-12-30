@@ -10,6 +10,30 @@ import java.util.function.ObjLongConsumer;
 public final class ReminderPlan {
     private ReminderPlan() {}
 
+    // Widget IDs stay date + row ID. A reminder receipt also identifies the actual lesson time.
+    static java.util.Map<Long,String> receipts(Semester term, List<Course> rows, SpecialDays days,
+                                               String[] times, long now) {
+        java.util.Map<Long,String> valid = new java.util.HashMap<>();
+        Calendar date = Calendar.getInstance();
+        date.setTimeInMillis(now);
+        for (int offset=0; offset<2; offset++, date.add(Calendar.DATE, 1)) {
+            int week = DateUtils.weekAt(term.getStartDate(), date.getTimeInMillis());
+            if (week < 1 || week > term.getTotalWeeks()) continue;
+            int day = (date.get(Calendar.DAY_OF_WEEK)+5)%7+1;
+            Calendar lesson = DateUtils.getDateForDay(term.getStartDate(), week, day);
+            for (Course c : days.week(rows, week)) {
+                if (c.getDayOfWeek()!=day || !ScheduleRules.occurs(c,week,times.length)) continue;
+                int minutes = ScheduleRules.start(times[c.getStartPeriod()-1]);
+                if (minutes < 0) continue;
+                long key = ScheduleRules.occurrenceId(SpecialDays.key(date), c.getId());
+                long start = TeachingCalendar.at(lesson, minutes);
+                valid.put(key, key + ":" + start + ":" + c.getStartPeriod() + ":"
+                        + java.util.Objects.hash(c.getName(), c.getClassroom()));
+            }
+        }
+        return valid;
+    }
+
     public static long next(Semester semester, List<Course> courses, SpecialDays days,
                             String[] times, int leadMinutes, long now, long firedAt,
                             ObjLongConsumer<Course> notify) {
@@ -35,9 +59,7 @@ public final class ReminderPlan {
                 int day = course.getDayOfWeek();
                 if (dates[day] == null) dates[day] = DateUtils.getDateForDay(monday, week, day);
                 Calendar date = dates[day];
-                date.set(Calendar.HOUR_OF_DAY, minutes / 60);
-                date.set(Calendar.MINUTE, minutes % 60);
-                long start = date.getTimeInMillis();
+                long start = TeachingCalendar.at(date, minutes);
                 long trigger = start - leadMinutes * 60000L;
                 if (start <= now) continue;
                 long key = ScheduleRules.occurrenceId(SpecialDays.key(date), course.getId());

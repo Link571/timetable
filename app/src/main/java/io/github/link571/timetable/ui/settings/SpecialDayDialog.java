@@ -41,7 +41,12 @@ final class SpecialDayDialog {
             String span = format(Integer.parseInt(parts[0]));
             if (!parts[0].equals(parts[1])) span += " 至 " + format(Integer.parseInt(parts[1]));
             int from = rules.get(key);
-            labels.add(parts[2] + " · " + span + (from == 0 ? " 停课" : " 按 " + format(from) + " 上课"));
+            String warning = "";
+            if (from != 0 && (from < SpecialDays.key(min) || from > SpecialDays.key(max)))
+                warning = "（来源超出学期，未生效）";
+            else if (Integer.parseInt(parts[0]) < SpecialDays.key(min) || Integer.parseInt(parts[1]) > SpecialDays.key(max))
+                warning = "（超出学期的日期不生效）";
+            labels.add(parts[2] + " · " + span + (from == 0 ? " 停课" : " 按 " + format(from) + " 上课") + warning);
         }
         new MaterialAlertDialogBuilder(context).setTitle("特殊日期安排")
                 .setItems(labels.toArray(new String[0]), (d,i) -> {

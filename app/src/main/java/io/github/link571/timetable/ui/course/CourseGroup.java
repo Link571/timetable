@@ -4,7 +4,7 @@ import io.github.link571.timetable.data.model.Course;
 import io.github.link571.timetable.util.WeekPatternUtils;
 
 import java.util.ArrayList;
-import java.util.Arrays;
+import io.github.link571.timetable.util.ColorUtils;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,8 +59,8 @@ final class CourseGroup {
     static List<CourseGroup> group(List<Course> courses) {
         Map<List<String>, CourseGroup> groups = new LinkedHashMap<>();
         for (Course course : courses) {
-            List<String> key = Arrays.asList(String.valueOf(course.getSemesterId()),
-                    course.getName().trim(), teacherOf(course));
+            List<String> key = new ArrayList<>(ColorUtils.subjectKey(course.getName(),course.getTeacher()));
+            key.add(String.valueOf(course.getSemesterId()));
             groups.computeIfAbsent(key, ignored -> new CourseGroup(course)).slots.add(course);
         }
         List<CourseGroup> result = new ArrayList<>();

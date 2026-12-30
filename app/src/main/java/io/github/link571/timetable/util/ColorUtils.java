@@ -25,6 +25,22 @@ public class ColorUtils {
         0xFFFFCA28  // 琥珀 Golden Amber
     };
 
+    public static List<String> subjectKey(String name, String teacher) {
+        return java.util.Arrays.asList(name.trim(), java.util.Objects.toString(teacher, "").trim());
+    }
+
+    // Callers pass only courses in the destination semester.
+    public static boolean sameSubject(Course a, Course b) {
+        return a.getName().trim().equals(b.getName().trim())
+                && java.util.Objects.toString(a.getTeacher(), "").trim()
+                .equals(java.util.Objects.toString(b.getTeacher(), "").trim());
+    }
+
+    public static int subjectColor(Course subject, List<Course> existing) {
+        for (Course row : existing) if (sameSubject(subject, row)) return row.getColor();
+        return autoAssignColor(existing);
+    }
+
     public static int autoAssignColor(List<Course> existingCourses) {
         if (existingCourses == null || existingCourses.isEmpty()) return PREDEFINED_COLORS[0];
 

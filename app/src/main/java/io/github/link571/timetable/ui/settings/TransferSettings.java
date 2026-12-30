@@ -20,8 +20,13 @@ final class TransferSettings {
 
     private final androidx.activity.result.ActivityResultLauncher<String> exportWithPrefs;
     private final androidx.activity.result.ActivityResultLauncher<String[]> restoreAll;
+    private final androidx.activity.result.ActivityResultLauncher<String> calendar;
+
     TransferSettings(Fragment host) {
         this.host = host;
+        calendar = host.registerForActivityResult(
+                new androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/calendar"),
+                uri -> { if (uri != null) transfer(5, uri); });
         exportFile =
             host.registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
                     uri -> { if (uri != null) transfer(1, uri); });
@@ -47,6 +52,11 @@ final class TransferSettings {
                                     if (choice == 2) restoreAll.launch(new String[]{"application/json","text/plain"});
                                     else (choice == 0 ? exportAll : exportWithPrefs).launch("timetable-backup.json");
                                 }).show());
+        binding.panelTransfer.actionCalendar.setOnClickListener(v ->
+                new MaterialAlertDialogBuilder(host.requireContext()).setTitle("导出当前学期日历")
+                        .setMessage("按设备时区导出实际开课日期、时间、课名和地点，包含补课，跳过停课与无效时段。文件不含教师和备注。导入日历后不会自动同步，重复导入可能产生重复日程。")
+                        .setNegativeButton("取消", null)
+                        .setPositiveButton("选择保存位置", (d,i) -> calendar.launch("timetable.ics")).show());
         binding.panelTransfer.actionExport.setOnClickListener(v -> exportFile.launch("timetable.json"));
         binding.panelTransfer.actionImport.setOnClickListener(v ->
                 importFile.launch(new String[]{"application/json", "text/plain"}));
@@ -58,7 +68,7 @@ final class TransferSettings {
                 panel.termInfo.setText(host.getString(R.string.semester_info,
                         DateUtils.formatMondayDate(semester.getStartDate()), semester.getTotalWeeks()));
             }
-            for (View action : new View[]{panel.actionCopy, panel.actionExport}) {
+            for (View action : new View[]{panel.actionCopy, panel.actionExport, panel.actionCalendar}) {
                 action.setEnabled(semester != null);
                 action.setAlpha(semester == null ? .45f : 1f);
             }
@@ -80,10 +90,15 @@ final class TransferSettings {
             io.github.link571.timetable.repository.SemesterArchive archive = new io.github.link571.timetable.repository.SemesterArchive(context);
             String message;
             try {
-                if (mode == 0) archive.copy();
-                else if (mode == 1) archive.exportTo(uri);
-                else new io.github.link571.timetable.repository.FullBackup(context).exportTo(uri, mode == 4);
-                message = mode != 0 ? "课表已导出" : "已创建并切换至新学期，请核对开学日期";
+                if (mode == 5) {
+                    int count = io.github.link571.timetable.repository.CalendarExport.export(context, uri);
+                    message = "已导出 " + count + " 条日历事件";
+                } else {
+                    if (mode == 0) archive.copy();
+                    else if (mode == 1) archive.exportTo(uri);
+                    else new io.github.link571.timetable.repository.FullBackup(context).exportTo(uri, mode == 4);
+                    message = mode != 0 ? "课表已导出" : "已创建并切换至新学期，请核对开学日期";
+                }
             } catch (IllegalArgumentException limit) {
                 message = limit.getMessage();
             } catch (Exception error) {

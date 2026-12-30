@@ -113,4 +113,6 @@
     <string name="scan_note">从图片提取课程，在本机核对后导入</string>
     <string name="scan_sunday">第一列是星期日</string>
     <string name="scan_pair">每行对应两节课（01–02、03–04…）</string>
+    <string name="transfer_calendar">导出日历（ICS）</string>
+    <string name="transfer_calendar_info">按实际日期导出本学期课程，包含停课与补课调整</string>
 </resources>

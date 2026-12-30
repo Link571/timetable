@@ -52,7 +52,7 @@ final class LocalOcr {
         List<Grid.Word> words=readColumns(image,columns,factor,false);
         if(cell<110) {
             // Very small print: a second scale can recover lines dropped at a tile edge.
-            List<Grid.Word> supplement=readColumns(image,columns,5,false);
+            List<Grid.Word> supplement=readColumns(image,columns,4,false);
             for(Grid.Word w:supplement) {
                 if(w.x<columns[0] || w.h<5) continue;
                 boolean found=false;
@@ -64,12 +64,45 @@ final class LocalOcr {
             }
             words.sort(Comparator.comparingInt(w->w.y));
         }
+        // Small address + teacher lines often lose the last character in parentheses.
+        if(cell>=110 && cell<135 && factor==3 &&
+                words.stream().anyMatch(w->w.text.matches(".*号楼.*[(（].*[)）]"))) {
+            refineAddresses(image,words,columns,cell);
+        }
         if(words.stream().anyMatch(w->w.text.contains("大节"))) {
             List<Grid.Word> contrast=readColumns(image,columns,factor,true);
             reconcile(words,contrast,columns);
             refineTeachers(image,words,cell);
         }
         return words;
+    }
+
+    // Pack just the address lines into one strip, leaving white space between rows.
+    private static void refineAddresses(Bitmap image,List<Grid.Word> words,int[] columns,int cell) throws Exception {
+        List<Integer> lines=new ArrayList<>();
+        for(int i=0;i<words.size();i++) if(CellParser.addressLine(words.get(i).text).matches()) lines.add(i);
+        if(lines.isEmpty() || lines.size()>60) return;
+        int slot=112;
+        Bitmap strip=Bitmap.createBitmap(cell*4+48,slot*lines.size(),Bitmap.Config.ARGB_8888);
+        try {
+            Canvas canvas=new Canvas(strip);
+            canvas.drawColor(Color.WHITE);
+            Paint paint=new Paint(Paint.FILTER_BITMAP_FLAG);
+            for(int i=0;i<lines.size();i++) {
+                Grid.Word w=words.get(lines.get(i));
+                int col=-Arrays.binarySearch(columns,w.x)-2;
+                if(col<0 || col+1>=columns.length || w.y<9 || w.y+9>image.getHeight()) continue;
+                canvas.drawBitmap(image,new Rect(columns[col]+2,w.y-9,columns[col+1]-2,w.y+9),
+                        new Rect(32,i*slot+20,cell*4+16,i*slot+92),paint);
+            }
+            for(Grid.Word w:recognize(strip)) {
+                if(w.y<0 || w.y/slot>=lines.size()) continue;
+                int index=lines.get(w.y/slot);
+                words.set(index,CellParser.addressCandidate(words.get(index),w.text));
+            }
+        } finally {
+            strip.recycle();
+        }
     }
 
     private static boolean oneDifference(String a,String b) {
@@ -87,9 +120,12 @@ final class LocalOcr {
             Grid.Word a=words.get(i);
             if(a.x<bounds[0] || !a.text.matches("[\\u4e00-\\u9fff]{2,}")) continue;
             String best=a.text;
+            Set<String> variants=new LinkedHashSet<>();
+            variants.add(a.text);
             for(Grid.Word b:contrast) {
                 if(Math.abs(a.y-b.y)>a.h/2 || Math.abs(a.x-b.x)>a.h || a.text.equals(b.text)
                         || !b.text.matches("[\\u4e00-\\u9fff]{2,}")) continue;
+                variants.add(b.text);
                 if(votes.get(b.text)>votes.get(best) || (votes.get(b.text).equals(votes.get(best))
                         && b.text.length()>=best.length() && !b.text.contains("授"))) best=b.text;
                 break;
@@ -98,7 +134,12 @@ final class LocalOcr {
                 for(String candidate:votes.keySet()) if(votes.get(candidate)>votes.get(best)
                         && oneDifference(a.text,candidate)) best=candidate;
             }
-            if(!best.equals(a.text)) words.set(i,new Grid.Word(best,a.x,a.y,a.h,true));
+            variants.add(best);
+            if(variants.size()>1) {
+                Grid.Word resolved=new Grid.Word(best,a.x,a.y,a.h,true);
+                resolved.alternatives=new ArrayList<>(variants);
+                words.set(i,resolved);
+            }
         }
     }
 
@@ -148,6 +189,7 @@ final class LocalOcr {
             }
             Grid.Word resolved=new Grid.Word(best,old.x,old.y,old.h,true);
             resolved.alternatives=new ArrayList<>(variants.keySet());
+            resolved.alternatives.addAll(old.alternatives);
             words.set(indices.get(i),resolved);
         }
     }

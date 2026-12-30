@@ -5,13 +5,24 @@ import java.util.regex.*;
 
 /** A printed cell may contain multiple occurrences separated by rules or blank space. */
 final class CellParser {
-    private static final Pattern WEEK=Pattern.compile(
-            "(?:第)?(\\d{1,2}(?:[-~至]\\d{1,2})?(?:[,、]\\d{1,2}(?:-\\d{1,2})?)*)\\(?([单双]?)周\\)?(?:\\(([单双])\\))?");
+    private static final Pattern WEEK = Draft.WEEK;
     private static final Pattern BRACKET=Pattern.compile("^[\\[【]?(\\d{1,2}|B)-(\\d{1,2})[周J/]?[])】]$");
-    private static final Pattern TEACHER=Pattern.compile("^(.+?)[·.\\-]?(?:副?[教敦數救]授|副?讲师|助教|[老者]师)$");
+    private static final Pattern TEACHER=Pattern.compile("^(.+?)[·.\\-]?(?:副?[教敦數数救]授|副?讲师|助教|[老者]师)$");
     private static final Pattern ROOM=Pattern.compile("^(.+?(?:楼|模|栋|区|室|馆|场|教|[a-zA-Z])[-\\d]*\\d{2,4})\\(([^)]+)\\)?$");
     private static final Pattern SHORT=Pattern.compile("^([\\p{IsHan}]{2,4})(教\\d{3,4})$");
     private static final Pattern RANGE=Pattern.compile("^([^()\\d]*)\\(?(\\d{1,2})-(\\d{1,2})([单双]?)[NnW周]?\\)?$");
+
+    static Grid.Word addressCandidate(Grid.Word original,String reading) {
+        Matcher first=addressLine(original.text), next=addressLine(reading);
+        if(!first.matches() || !next.matches() || first.group().equals(next.group())) return original;
+        Grid.Word result=new Grid.Word(original.text,original.x,original.y,original.h,true);
+        result.alternatives=Arrays.asList(first.group(),next.group());
+        return result;
+    }
+
+    static Matcher addressLine(String s) {
+        return ROOM.matcher(s.replaceAll("[\\s|]","").replace('（','(').replace('）',')'));
+    }
 
     static List<Draft> parse(Grid grid,List<Grid.Word> words) {
         List<Draft> result=new ArrayList<>();
@@ -30,7 +41,7 @@ final class CellParser {
                 pieces.subList(i,end).sort(Comparator.comparingInt(p->p.x));
                 StringBuilder buf=new StringBuilder();
                 while(i<end) buf.append(pieces.get(i++).text);
-                String s=buf.toString().replaceAll("[\\s|]","").replace('（','(').replace('）',')')
+                String s=Draft.normalize(buf.toString()).replaceAll("[\\s|]","").replace('（','(').replace('）',')')
                         .replaceAll("[—–－]","-").replaceAll("[*\"“”]+$","");
                 if(s.isEmpty() || s.matches("[-_.·]+|节+[]1】]?|午休|晚休")) continue;
                 if(lines.size()>=3 && (!isMetadata(s) && w.y-prev>Math.max(3*w.h,(bottom-top)/8)
@@ -51,6 +62,12 @@ final class CellParser {
                     for(String s:p.alternatives) {
                         Matcher match=TEACHER.matcher(s);
                         if(match.matches()) d.teacherOptions.add(match.group(1));
+                        else if((match=addressLine(s)).matches()) {
+                            d.roomOptions.add(match.group(1));
+                            d.teacherOptions.add(match.group(2));
+                        } else if(!s.equals(p.text) && d.name.contains(p.text)) {
+                            d.nameOptions.add(d.name.replace(p.text,s));
+                        }
                     }
                 }
             }
@@ -66,6 +83,7 @@ final class CellParser {
                 int diff=0;
                 for(int i=0;i<d.name.length();i++) if(d.name.charAt(i)!=other.name.charAt(i)) diff++;
                 if(diff==1 && d.weeks.equals(other.weeks)) {
+                    d.nameOptions.add(d.name);
                     d.name=other.name;
                     d.uncertain=true;
                     break;
@@ -77,10 +95,12 @@ final class CellParser {
             // Recover a clipped title only when its distinctive fragment and instructor agree.
             if(d.name.startsWith("与") && d.name.length()>=3 && other.name.length()>d.name.length()
                     && other.name.contains(d.name.substring(0,d.name.length()-1))) {
+                d.nameOptions.add(d.name);
                 d.name=other.name;
                 d.uncertain=true;
             }
         }
+        RecognitionHints.collect(result);
         return result;
     }
 
@@ -102,6 +122,7 @@ final class CellParser {
                 int diff=0;
                 for(int i=0;i<prefix.length();i++) if(prefix.charAt(i)!=candidate.charAt(i)) diff++;
                 if(diff==1) {
+                    d.roomOptions.add(d.room);
                     d.room=candidate+m.group(2);
                     d.uncertain=true;
                     break;
@@ -150,8 +171,10 @@ final class CellParser {
             if((m=WEEK.matcher(s)).find() && (m.start()==0 || !Character.isDigit(s.charAt(m.start()-1)))) {
                 String before=s.substring(0,m.start()).replaceAll("[\\[【(]+$","");
                 if(!before.isEmpty() && !before.equals("第")) d.teacher=before;
-                d.weeks=m.group(1)+(m.group(3)!=null?m.group(3):m.group(2))+"周";
-                Matcher p=Pattern.compile("(\\d{1,2})-(\\d{1,2})").matcher(s.substring(m.end()));
+                d.acceptWeeks(m.group());
+                String tail=s.substring(m.end());
+                if (WEEK.matcher(tail).find()) d.acceptWeeks("");
+                Matcher p=Pattern.compile("(\\d{1,2})-(\\d{1,2})").matcher(tail);
                 if(p.find()) {
                     int start=Integer.parseInt(p.group(1)),last=Integer.parseInt(p.group(2));
                     if(start>=1 && last>=start && last<=30) {
@@ -162,11 +185,11 @@ final class CellParser {
                 continue;
             }
             if((m=BRACKET.matcher(s)).matches()) {
-                d.weeks=m.group(1).replace('B','8')+"-"+m.group(2)+"周";
+                d.acceptWeeks(m.group(1).replace('B','8')+"-"+m.group(2)+"周");
                 d.uncertain=true;continue;
             }
             if((classRow || s.contains("(")) && (m=RANGE.matcher(s)).matches()) {
-                d.teacher=m.group(1); d.weeks=m.group(2)+"-"+m.group(3)+m.group(4)+"周";
+                d.teacher=m.group(1); d.acceptWeeks(m.group(2)+"-"+m.group(3)+m.group(4)+"周");
                 d.uncertain=true;continue;
             }
             if(isRoom(s)) {d.room=s.replaceAll("(号)模(?=\\d)","$1楼");continue;}

@@ -229,7 +229,9 @@ public class SettingsFragment extends Fragment {
         monday.setTimeInMillis(DateUtils.getNearestMonday(System.currentTimeMillis()));
         monday.add(Calendar.DATE, (1 - week) * 7);
         new MaterialAlertDialogBuilder(requireContext()).setTitle("校准第" + week + "周")
-                .setMessage("开学日期将调整为 " + DateUtils.formatMondayDate(monday.getTimeInMillis()) + "，课程提醒同步更新。")
+                .setMessage("开学日期将调整为 " + DateUtils.formatMondayDate(monday.getTimeInMillis()) + "，课程提醒同步更新。"
+                        + io.github.link571.timetable.util.SpecialDays.warning(monday.getTimeInMillis(),
+                        semester.getTotalWeeks(), io.github.link571.timetable.util.SpecialDays.rules(semester)))
                 .setNegativeButton("取消", null).setPositiveButton("确定", (d, w) -> {
                     semester.setCurrentWeek(week);
                     semester.setStartDate(monday.getTimeInMillis());

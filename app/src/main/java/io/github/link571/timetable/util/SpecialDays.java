@@ -32,6 +32,28 @@ public final class SpecialDays {
         return new SpecialDays(term, rules(term));
     }
 
+    public static String warning(long monday, int weeks, Map<String,Integer> rules) {
+        int first = key(DateUtils.getDateForDay(monday, 1, 1));
+        int last = key(DateUtils.getDateForDay(monday, weeks, 7));
+        List<String> warnings = new ArrayList<>();
+        for (Map.Entry<String,Integer> rule : rules.entrySet()) {
+            String[] range = rule.getKey().split("-");
+            int start = Integer.parseInt(range[0]), end = Integer.parseInt(range[1]);
+            int from = rule.getValue();
+            String target = date(start) + (start == end ? "" : " 至 " + date(end));
+            if (from != 0 && (from < first || from > last))
+                warnings.add(target + " 补课来源 " + date(from) + " 超出学期，补课不生效");
+            else if (start < first || end > last)
+                warnings.add(target + (from == 0 ? " 停课" : " 补课") + "，超出学期的日期不生效");
+        }
+        Collections.sort(warnings);
+        return warnings.isEmpty() ? "" : "\n\n以下安排仍会保留，请核对特殊日期：\n" + warnings.stream().collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    private static String date(int key) {
+        return String.format(Locale.ROOT, "%04d-%02d-%02d", key / 10000, key / 100 % 100, key % 100);
+    }
+
     private final Map<Integer,Integer> source = new HashMap<>();
 
     public SpecialDays(Semester term, Map<String,?> rules) {

@@ -71,7 +71,8 @@ public final class ScanActivity extends AppCompatActivity {
                         .setNegativeButton("继续校对",null).setPositiveButton("返回",(d,i)->model.go(GRID)).show();
                 break;
             case TARGET: model.go(REVIEW); break;
-            case CONFIRM: model.go(TARGET); break;
+            case DIFF: model.go(TARGET); break;
+            case CONFIRM: model.go(model.choice!=0 && model.update ? DIFF : TARGET); break;
             default: finish();
         }
     }
@@ -138,7 +139,7 @@ public final class ScanActivity extends AppCompatActivity {
             if(!model.saving) link(root,"取消",model::cancel);
             return;
         }
-        String[] titles={"截图智能识别","裁剪截图","校准网格","核对课程","选择学期","确认导入","导入完成"};
+        String[] titles={"截图智能识别","裁剪截图","校准网格","核对课程","选择学期","对照新旧课表","确认导入","导入完成"};
         LinearLayout bar=row(root);
         TextView back=new TextView(this);
         back.setText("‹"); back.setTextSize(32); back.setGravity(Gravity.CENTER);
@@ -151,7 +152,7 @@ public final class ScanActivity extends AppCompatActivity {
             bar.addView(source,dp(80),dp(48));
         }
         ProgressBar progress=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
-        progress.setMax(7); progress.setProgress(model.step.ordinal()+1);
+        progress.setMax(titles.length); progress.setProgress(model.step.ordinal()+1);
         root.addView(progress,-1,dp(8));
         if(model.step==CROP || model.step==GRID) {adjust();return;}
         scroll=new ScrollView(this);
@@ -167,16 +168,22 @@ public final class ScanActivity extends AppCompatActivity {
                 label(info,"保留顶部的星期、左侧节次和完整课程卡片。支持五天、七天课表及周日首列。",16);
                 label(info,"图片只在本机处理，无需联网。确认导入前不会改动课表。",14);
                 label(body,"如何核对",17);
-                label(body,"1   裁剪无关内容，把蓝线对齐课程格。\n\n2   核对课程名、教室和节次，补全缺失的周次。\n\n3   新建学期或追加到已有学期，重复课程会跳过。",15);
+                label(body,"1   裁剪无关内容，把蓝线对齐课程格。\n\n2   核对课程名、教室和节次，补全缺失的周次。\n\n3   新建学期、追加课程或对照更新旧课表，重复课程会跳过。",15);
                 primary("选择课表截图",()->picker.launch(new PickVisualMediaRequest.Builder()
                         .setMediaType(PickVisualMedia.ImageOnly.INSTANCE).build()));
                 break;
             case REVIEW: review(); break;
             case TARGET: targets(); break;
+            case DIFF: compareRows(); break;
             case CONFIRM: confirm(); break;
             case DONE:
-                label(card(),"已导入 "+model.plan.additions.size()+" 条课程",21);
+                label(card(),model.plan.summary(),18);
                 label(body,"已切换至「"+model.target.getName()+"」。请核对课表及作息时间。",16);
+                label(body,"仅在离开本页前可撤销本次导入。",14);
+                link(body,"撤销本次导入",()->new MaterialAlertDialogBuilder(this)
+                        .setTitle("撤销本次导入？")
+                        .setMessage(model.choice==0 ? "将移除本次创建的学期并恢复原学期。" : "将恢复原有时段并移除本次新增的课程。")
+                        .setNegativeButton("取消",null).setPositiveButton("撤销",(d,i)->model.undo()).show());
                 primary("完成",this::finish);
                 break;
             default: break;
@@ -243,13 +250,15 @@ public final class ScanActivity extends AppCompatActivity {
     private void refresh() {
         int offset=scroll.getScrollY();
         model.go(REVIEW);
-        scroll.post(()->scroll.scrollTo(0,offset));
+        ScrollView target=scroll;
+        target.post(()->target.scrollTo(0,offset));
     }
 
     private String issue(Draft d) {
         String problem=d.problem(52,30);
         if(!problem.isEmpty()) return problem;
-        if(!d.checked && d.teacherOptions.size()>1) return "请对照原图确认教师姓名";
+        String fields=RecognitionHints.disputes(d);
+        if(!d.checked && !fields.isEmpty()) return "请核对"+fields+"，可点选候选值";
         return !d.checked && d.uncertain?"请核对推断字段":"";
     }
 
@@ -270,6 +279,8 @@ public final class ScanActivity extends AppCompatActivity {
             refresh();
         });
         if(model.drafts.isEmpty()) label(body,"没有找到课程。可返回调整网格、换图或手动添加。",16);
+        if(model.filter && model.drafts.stream().noneMatch(d->!issue(d).isEmpty()))
+            label(body,"已核对完毕，点「显示全部」可再次检查。",15);
         if(model.preview) timetable();
         else for(Draft d:model.drafts) {
             if(model.filter && issue(d).isEmpty())continue;
@@ -336,6 +347,23 @@ public final class ScanActivity extends AppCompatActivity {
         });
     }
 
+    private void candidates(LinearLayout box,EditText field,Set<String> values) {
+        if(values.size()<2) return;
+        label(box,"点选候选值或手动填写",13);
+        HorizontalScrollView choices=new HorizontalScrollView(this);
+        LinearLayout options=new LinearLayout(this);
+        choices.addView(options);
+        box.addView(choices,-1,-2);
+        for(String value:values) {
+            TextView option=link(options,value.isEmpty()?"留空":value,()->{
+                field.setText(value);
+                field.setSelection(value.length());
+            });
+            option.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
+            option.setMinWidth(dp(80));
+        }
+    }
+
     private void edit(Draft d) {
         LinearLayout box=stack();
         if(d.right>d.left && d.bottom>d.top) {
@@ -345,12 +373,16 @@ public final class ScanActivity extends AppCompatActivity {
             label(box,d.raw,14);
         }
         EditText name=field(box,"课程名称",d.name,false);
+        candidates(box,name,d.nameOptions);
         EditText room=field(box,"教室或上课地点",d.room,false);
+        candidates(box,room,d.roomOptions);
         EditText teacher=field(box,"教师（选填）",d.teacher,false);
-        if(d.teacherOptions.size()>1) {
-            label(box,"姓名识别有分歧，点选候选或手动填写",14);
-            LinearLayout options=row(box);
-            for(String candidate:d.teacherOptions) link(options,candidate,()->teacher.setText(candidate));
+        candidates(box,teacher,d.teacherOptions);
+        List<Draft> related=RecognitionHints.related(model.drafts,d);
+        CheckBox sync=new CheckBox(this);
+        if(!related.isEmpty()) {
+            sync.setText("同步修改另 "+related.size()+" 条同名课的教师（仅已选、未确认且原姓名相同的记录）");
+            box.addView(sync);
         }
         LinearLayout times=row(box);
         EditText day=field(times,"星期 1–7",d.day==0?"":""+d.day,true);
@@ -366,9 +398,21 @@ public final class ScanActivity extends AppCompatActivity {
             if(!error.isEmpty()){toast(error);return false;}
             item.raw=d.raw;item.left=d.left;item.right=d.right;item.top=d.top;item.bottom=d.bottom;
             item.checked=true; item.selected=d.selected;
+            item.nameOptions.addAll(d.nameOptions);
+            item.roomOptions.addAll(d.roomOptions);
+            item.teacherOptions.addAll(d.teacherOptions);
+            if(sync.isChecked() && !item.teacher.equals(d.teacher)) {
+                if(!item.name.equals(d.name)) {toast("课程名已修改，请取消同步教师");return false;}
+                for(Draft other:related) {
+                    other.teacherOptions.add(other.teacher);
+                    other.teacher=item.teacher;
+                    other.teacherOptions.add(item.teacher);
+                }
+            }
             int index=model.drafts.indexOf(d);
             if(index<0)model.drafts.add(item); else model.drafts.set(index,item);
-            model.filter=false;refresh();return true;
+            if(index<0) model.filter=false;
+            refresh();return true;
         });
     }
 
@@ -383,8 +427,19 @@ public final class ScanActivity extends AppCompatActivity {
         spinner.setSelection(model.choice); box.addView(spinner,-1,dp(56));
         LinearLayout form=stack();box.addView(form,-1,-2);
         form.setVisibility(model.choice==0?View.VISIBLE:View.GONE);
+        RadioGroup modes=new RadioGroup(this);
+        RadioButton append=new RadioButton(this), update=new RadioButton(this);
+        append.setId(View.generateViewId()); update.setId(View.generateViewId());
+        append.setText("追加课程 · 保留原课表");
+        update.setText("更新旧课表 · 逐项对照");
+        modes.addView(append); modes.addView(update);
+        modes.check(model.update ? update.getId() : append.getId());
+        modes.setOnCheckedChangeListener((group,id)->model.update=id==update.getId());
+        box.addView(modes);
+        modes.setVisibility(model.choice==0 ? View.GONE : View.VISIBLE);
         spinner.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
             @Override public void onItemSelected(AdapterView<?> p,View v,int i,long id) {
+                modes.setVisibility(i==0 ? View.GONE : View.VISIBLE);
                 model.choice=i;form.setVisibility(i==0?View.VISIBLE:View.GONE);
             }
             @Override public void onNothingSelected(AdapterView<?> p) {}
@@ -406,7 +461,7 @@ public final class ScanActivity extends AppCompatActivity {
                 date.setText(DateUtils.formatMondayDate(model.monday));
             },c.get(Calendar.YEAR),c.get(Calendar.MONTH),c.get(Calendar.DAY_OF_MONTH)).show();
         });
-        label(body,"新学期沿用当前作息。已有学期只追加课程，不覆盖旧记录。导入成功后会切换到目标学期。",15);
+        label(body,"新学期沿用当前作息。更新时可选择替换时段，未出现的旧课默认保留。导入成功后会切换到目标学期。",15);
         primary("检查重复与冲突",()->{
             if(model.choice==0 && (model.name.trim().isEmpty() || model.weeks<1 || model.weeks>52)){
                 toast("请填写学期名称和 1–52 周的教学周数");return;
@@ -415,18 +470,105 @@ public final class ScanActivity extends AppCompatActivity {
         });
     }
 
+    private String describe(Course c) {
+        return c.getName()+" "+Objects.toString(c.getTeacher(),"")+" · "+c.getClassroom()+"\n"
+                +WeekPatternUtils.getDayName(c.getDayOfWeek())+" 第"+c.getStartPeriod()+"–"
+                +(c.getStartPeriod()+c.getDuration()-1)+"节 · "
+                +WeekPatternUtils.formatForDisplay(c.getWeekPattern(),model.target.getTotalWeeks());
+    }
+
+    private void compareRows() {
+        ImportReview review=model.review;
+        label(body,model.target.getName()+" · 完全一致 "+review.unchanged.size()+" 条",17);
+        if (!review.unchanged.isEmpty())
+            link(body,"查看一致的课程",()->showRows("完全一致", review.unchanged));
+        label(body,"疑似改动默认沿用原课。请核对后选择替换或新增。替换保留原来的备注和颜色。",14);
+        for (boolean similar : new boolean[]{true,false}) {
+            int count=0;
+            for (ImportReview.Change c:review.changes) if (similar!=c.candidates.isEmpty()) count++;
+            label(body,(similar?"疑似改动 ":"新增 ")+count+" 条",17);
+            for (ImportReview.Change item:review.changes) {
+                if (similar==item.candidates.isEmpty()) continue;
+                LinearLayout box=card();
+                label(box,"截图 · "+describe(item.incoming),16);
+                if (similar) label(box,item.original!=null ? "原课 · "+describe(item.original)
+                        : item.candidates.size()==1 ? "原课 · "+describe(item.candidates.get(0))
+                        : "有 "+item.candidates.size()+" 个相似时段，请手动选择",14);
+                link(box,item.skip ? "跳过此条 · 更改选择 ›" : item.original==null ? "作为新增 · 更改选择 ›" : "替换原课 · 更改选择 ›",
+                        ()->chooseChange(item));
+            }
+        }
+        List<Course> missing=new ArrayList<>();
+        for (Course old:review.unmatched) if (!review.used(old)) missing.add(old);
+        label(body,"原有未出现 "+missing.size()+" 条 · 已选移除 "+review.remove.size()+" 条",17);
+        if (!missing.isEmpty()) {
+            label(body,"部分截图可能缺课。只勾选确认已取消的时段，其他原课保留。",14);
+            link(body,"查看原课并选择移除",()->{
+                boolean[] checked=new boolean[missing.size()];
+                for (int i=0;i<checked.length;i++) checked[i]=review.remove.contains(missing.get(i));
+                new MaterialAlertDialogBuilder(this).setTitle("勾选要移除的原课")
+                        .setMultiChoiceItems(missing.stream().map(this::describe).toArray(String[]::new),checked,
+                                (d,i,on)->checked[i]=on)
+                        .setNegativeButton("取消",null).setPositiveButton("确定",(d,i)->{
+                            review.remove.clear();
+                            for (int j=0;j<checked.length;j++) if (checked[j]) review.remove.add(missing.get(j));
+                            redrawComparison();
+                        }).show();
+            });
+        }
+        primary("预览变更与冲突",model::previewChanges);
+    }
+
+    private void showRows(String title,List<Course> rows) {
+        new MaterialAlertDialogBuilder(this).setTitle(title)
+                .setItems(rows.stream().map(this::describe).toArray(String[]::new),null)
+                .setPositiveButton("关闭",null).show();
+    }
+
+    private void chooseChange(ImportReview.Change change) {
+        List<Course> available=new ArrayList<>();
+        List<String> options=new ArrayList<>(Arrays.asList("跳过此条","作为新增"));
+        for (Course old:change.candidates) {
+            if (old!=change.original && model.review.used(old)) continue;
+            available.add(old);
+            options.add("替换 · "+describe(old));
+        }
+        new MaterialAlertDialogBuilder(this).setTitle(describe(change.incoming))
+                .setItems(options.toArray(new String[0]),(d,i)->{
+                    model.review.choose(change,i<2 ? null : available.get(i-2),i==0);
+                    redrawComparison();
+                }).setNegativeButton("取消",null).show();
+    }
+
+    private void redrawComparison() {
+        int y=scroll.getScrollY();
+        render("");
+        ScrollView target=scroll;
+        target.post(()->target.scrollTo(0,y));
+    }
+
     private void confirm() {
         ImportPlan plan=model.plan;
         LinearLayout box=card();
         label(box,model.target.getName(),19);
         label(box,DateUtils.formatMondayDate(model.target.getStartDate())+" · "+model.target.getTotalWeeks()+" 周",14);
-        label(box,"新增 "+plan.additions.size()+" 条 · 跳过重复 "+plan.duplicates+" 条",16);
+        label(box,plan.summary()+" · 跳过重复 "+plan.duplicates+" 条",16);
+        for (Course c : plan.updates) {
+            LinearLayout item=card();
+            for (Course old : plan.baseline) if (old.getId()==c.getId()) {
+                label(item,"原课 · "+describe(old),14);
+                break;
+            }
+            label(item,"改为 · "+describe(c),16);
+        }
+        if (!plan.removals.isEmpty()) link(body,"查看将移除的 "+plan.removals.size()+" 条原课",
+                ()->showRows("将移除的原课",plan.removals));
         if(!plan.conflicts.isEmpty()) {
             label(body,"存在 "+plan.conflicts.size()+" 处时间冲突",17);
             for(String conflict:plan.conflicts)label(body,conflict,15);
             label(body,"返回可修改或取消勾选冲突课程。继续导入会同时保留两门课。",14);
         }
-        int weekends = ScheduleRules.weekendCount(plan.additions);
+        int weekends = ScheduleRules.weekendCount(plan.additions)+ScheduleRules.weekendCount(plan.updates);
         if (PreferenceUtils.getWeekMode(this) == PreferenceUtils.WEEK_MODE_NORMAL && weekends > 0) {
             CheckBox option = new CheckBox(this);
             option.setText(getString(R.string.weekend_option, weekends));
@@ -436,17 +578,18 @@ public final class ScanActivity extends AppCompatActivity {
         }
         for(Course c:plan.additions) {
             LinearLayout item=card();
-            label(item,c.getName()+" · "+c.getClassroom()+" "+c.getTeacher(),16);
+            label(item,"新增 · "+c.getName()+" · "+c.getClassroom()+" "+c.getTeacher(),16);
             label(item,WeekPatternUtils.getDayName(c.getDayOfWeek())+" 第"+c.getStartPeriod()+"–"+
                     (c.getStartPeriod()+c.getDuration()-1)+"节  "+WeekPatternUtils.formatForDisplay(c.getWeekPattern(),
                     model.target.getTotalWeeks()),14);
         }
-        if(plan.additions.isEmpty()) primary("全部重复 · 返回核对",()->model.go(REVIEW));
-        else primary("确认导入 "+plan.additions.size()+" 条课程",()->{
-            if(plan.conflicts.isEmpty())model.save();
-            else new MaterialAlertDialogBuilder(this).setTitle("保留时间冲突的课程？")
-                    .setMessage("重叠的课程会同时出现在课表中。").setNegativeButton("取消",null)
-                    .setPositiveButton("仍然导入",(d,i)->model.save()).show();
+        if(plan.changes()==0) primary("没有变更 · 返回核对",this::back);
+        else primary("确认导入 · "+plan.changes()+" 条变更",()->{
+            if(plan.conflicts.isEmpty() && plan.removals.isEmpty()) model.save();
+            else new MaterialAlertDialogBuilder(this).setTitle("确认保存这些变更？")
+                    .setMessage(plan.summary()+"。"+(plan.conflicts.isEmpty() ? "" : "重叠的课程会同时保留。"))
+                    .setNegativeButton("返回核对",null)
+                    .setPositiveButton("确认保存",(d,i)->model.save()).show();
         });
     }
 }

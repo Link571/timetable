@@ -29,8 +29,8 @@ android {
         applicationId = "io.github.link571.timetable"
         minSdk = 24
         targetSdk = 35
-        versionCode = 13
-        versionName = "v2.4.1"
+        versionCode = 14
+        versionName = "v2.4.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions {

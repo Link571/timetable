@@ -161,14 +161,38 @@ final class Grid {
         return g;
     }
 
+    // Only remove a bottom navigation row when two aligned tab labels are visible.
+    // Keep the rest of the evening grid, including classes beside the floating bar.
+    private Set<Word> navigation(List<Word> words) {
+        Set<Word> controls = new HashSet<>();
+        int bottom = rows[rows.length-1];
+        for (Word settings : words) {
+            if (settings.y < bottom*0.8 || !settings.text.matches("设置|設置")) continue;
+            for (Word tab : words) {
+                if (tab.x>=settings.x || Math.abs(tab.y-settings.y)>settings.h
+                        || !tab.text.matches("[课課]程|[课課]表")) continue;
+                int h=Math.max(tab.h,settings.h);
+                for (Word w : words) {
+                    if (w.x<cols[0] || settings.y-w.y>3*h || w.y>settings.y+h) continue;
+                    if (Math.abs(w.x-settings.x)<2*h || Math.abs(w.x-tab.x)<2*h
+                            || Math.abs(w.x-(2*tab.x-settings.x))<2*h)
+                        controls.add(w);
+                }
+                break;
+            }
+        }
+        return controls;
+    }
+
     List<Draft> parse(List<Word> words, Pixels pixels) {
         if(cells) return CellParser.parse(this,words);
+        Set<Word> controls = navigation(words);
         List<Draft> result=new ArrayList<>();
         for(int col=0;col<cols.length-1;col++) {
             if(Thread.currentThread().isInterrupted()) return result;
             List<Word> column=new ArrayList<>();
-            for(Word w:words) if(w.x>=cols[col] && w.x<cols[col+1] && w.y>=rows[0] && w.y<rows[rows.length-1]
-                    && !w.text.matches("午休|晚休|课间休息|\\d{1,2}[:：/]\\d{1,2}|课表|课程|设置|^[-—·]+$")) column.add(w);
+            for(Word w:words) if(!controls.contains(w) && w.x>=cols[col] && w.x<cols[col+1] && w.y>=rows[0] && w.y<rows[rows.length-1]
+                    && !w.text.matches("午休|晚休|晚修|课间休息|\\d{1,2}[:：/]\\d{1,2}|课表|课程|设置|^[-—·]+$")) column.add(w);
             column.sort(Comparator.comparingInt(w->w.y));
             Draft draft=null;
             Word prev=null;
@@ -180,11 +204,13 @@ final class Grid {
                 int[] range=span(pixels,col,row);
                 if(range[1]-range[0]>=4) range=new int[]{row,row};
                 boolean sameLine=prev!=null && Math.abs(w.y-prev.y)<Math.min(w.h,prev.h)/2;
-                boolean afterWeeks=Draft.WEEK.matcher(text).find() && !Draft.WEEK.matcher(w.text).find()
+                boolean pastWeekLabel=Draft.WEEK.matcher(Draft.normalize(text.toString())).find()
+                        && !Draft.WEEK.matcher(Draft.normalize(w.text)).find();
+                boolean afterWeeks=pastWeekLabel
                         && !w.text.matches(".*(?:楼|室|\\d{3}|老师|教师|节|场|机房).*");
                 boolean separate=draft==null || (!sameLine && afterWeeks && Draft.ROOM.matcher(text).find())
                         || (!sameLine && (w.y-prev.y>Math.max(w.h,prev.h)*2.6
-                        || (w.y>=draft.bottom && Draft.WEEK.matcher(text).find() && !Draft.WEEK.matcher(w.text).find()
+                        || (w.y>=draft.bottom && pastWeekLabel
                             && !w.text.matches(".*(?:楼|室|\\d{3}|老师).*"))));
                 if (separate) {
                     if(draft!=null) finish(result,draft,text.toString());
@@ -207,6 +233,7 @@ final class Grid {
             }
             if(draft!=null) finish(result,draft,text.toString());
         }
+        RecognitionHints.collect(result);
         return result;
     }
 
